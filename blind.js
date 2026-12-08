@@ -88,7 +88,7 @@ const BlindStep = (() => {
         prediction,
         predictionCorrect: prediction === null ? null : prediction === CORRECT,
         predictionSeconds: predictionSeconds === null ? null : round(predictionSeconds, 1),
-        stepSeconds: round((performance.now() - startedAt) / 1000, 1),
+        stepSeconds: startedAt === null ? null : round((performance.now() - startedAt) / 1000, 1),
         fps: activeMs > 0 ? round((frames * 1000) / activeMs, 1) : null,
         sensorLost: lost.sensor,
         carLost: lost.car,
