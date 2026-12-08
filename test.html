@@ -38,26 +38,51 @@
     check('30 cm is in range', Core.measure(30, 0).inRange, true);
     check('31 cm is out of range', Core.measure(31, 0).inRange, false);
 
-    // The cone (Blind spot step): 15 degrees each side, sticky by 1 degree at the edge
+    // The cone (Blind spot step): 15 degrees each side of straight ahead
     check('straight ahead -> bearing 0', Core.bearingDeg(10, 0), 0);
     check('to the right -> bearing 90', Core.bearingDeg(0, 10), 90);
     check('to the left -> bearing -90', Core.bearingDeg(0, -10), -90);
     check('behind the sensor -> bearing 180', Core.bearingDeg(-10, 0), 180);
     check('10 ahead, 2 sideways -> 11.3 degrees', Core.bearingDeg(10, 2), 11.31, 0.01);
     check('measure gives the same angle', Core.measure(10, 2).angleDeg, Core.bearingDeg(10, 2));
-    check('ahead and near -> heard', Core.hears(10, 0).heard, true);
-    check('15 degrees is inside the cone', Core.hears(10, 15).inCone, true);
-    check('16 degrees is outside the cone', Core.hears(10, 16).inCone, false);
-    check('the left side counts the same', Core.hears(10, -16).inCone, false);
-    check('near but outside the cone -> not heard', Core.hears(5, 40).heard, false);
-    check('outside the cone but still in range', Core.hears(5, 40).inRange, true);
-    check('inside the cone but too far -> not heard', Core.hears(31, 0).heard, false);
-    check('too far but still inside the cone', Core.hears(31, 0).inCone, true);
-    check('behind the sensor -> not heard', Core.hears(10, 180).heard, false);
-    check('was inside: 15.9 degrees stays inside', Core.hears(10, 15.9, true).inCone, true);
-    check('was inside: 16.1 degrees leaves', Core.hears(10, 16.1, true).inCone, false);
-    check('was outside: 14.1 degrees stays outside', Core.hears(10, 14.1, false).inCone, false);
-    check('was outside: 13.9 degrees enters', Core.hears(10, 13.9, false).inCone, true);
+    // The cone test uses the car card's footprint: heard if any part of the card is in the cone.
+    // at(deg, gap): the car card's centre, deg off straight ahead, gap cm between the card edges.
+    const CARD_CM = Core.CONFIG.CARD_CM;
+    function at(deg, gap) {
+      const r = gap + CARD_CM, a = (deg * Math.PI) / 180;
+      return { cm: gap, f: r * Math.cos(a), s: r * Math.sin(a) };
+    }
+    // edge(out): a car 15 cm ahead whose nearest side is `out` cm outside the cone's edge (minus = inside).
+    function edge(out, side = 1) {
+      const h = (Core.CONFIG.CONE_HALF_DEG * Math.PI) / 180, f = 15;
+      return { cm: 10, f, s: side * (CARD_CM / 2 + (out + f * Math.sin(h)) / Math.cos(h)) };
+    }
+    const hearsAt = (p, was = null) => Core.hears(p.cm, p.f, p.s, was);
+
+    check('ahead and near -> heard', hearsAt(at(0, 10)).heard, true);
+    check('centre 15 degrees off is inside the cone', hearsAt(at(15, 10)).inCone, true);
+    check('centre 16 degrees off at 10 cm: the card overlaps, inside', hearsAt(at(16, 10)).inCone, true);
+    check('centre 45 degrees off at 10 cm: clearly outside', hearsAt(at(45, 10)).inCone, false);
+    check('the left side counts the same', hearsAt(at(-45, 10)).inCone, false);
+    check('near but outside the cone -> not heard', hearsAt(at(40, 5)).heard, false);
+    check('outside the cone but still in range', hearsAt(at(40, 5)).inRange, true);
+    check('inside the cone but too far -> not heard', hearsAt(at(0, 31)).heard, false);
+    check('too far but still inside the cone', hearsAt(at(0, 31)).inCone, true);
+    check('behind the sensor -> not heard', hearsAt(at(180, 10)).heard, false);
+    check('edge helper puts the card 0.5 cm out', Core.coneOutsideCm(edge(0.5).f, edge(0.5).s), 0.5);
+    check('card just touching the edge -> inside', hearsAt(edge(0)).inCone, true);
+    check('card 0.1 cm past the edge -> outside', hearsAt(edge(0.1)).inCone, false);
+    check('was inside: 0.9 cm past the edge stays inside', hearsAt(edge(0.9), true).inCone, true);
+    check('was inside: 1.1 cm past the edge leaves', hearsAt(edge(1.1), true).inCone, false);
+    check('was outside: 0.9 cm into the cone stays outside', hearsAt(edge(-0.9), false).inCone, false);
+    check('was outside: 1.1 cm into the cone enters', hearsAt(edge(-1.1), false).inCone, true);
+    function jitter(start) {
+      let was = start;
+      for (const out of [0.5, -0.5, 0.4, -0.3, 0.5, -0.5, 0.2, -0.5]) was = hearsAt(edge(out, -1), was).inCone;
+      return was;
+    }
+    check('jitter of 0.5 cm at the edge: inside stays inside', jitter(true), true);
+    check('jitter of 0.5 cm at the edge: outside stays outside', jitter(false), false);
     check('a miss runs a full-range pulse loop', Core.cycleMs(Core.CONFIG.RANGE_CM), (1.7493 * 2000) / 0.9, 1);
 
     // Centre distance -> gap between card edges

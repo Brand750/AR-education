@@ -11,7 +11,7 @@ const Core = (() => {
     SCALE: 1,            // shown cm per real cm on the desk
     SMOOTH_FRAMES: 8,    // readings averaged for a steady number
     HOLD_MS: 600,        // keep the last value this long after a card is lost
-    CONE_EDGE_DEG: 1,    // the car must pass the cone's edge by this much before the reading flips
+    CONE_EDGE_CM: 1,     // the car card must pass the cone's edge by this many cm before the reading flips
 
     // --- the lesson ---
     RANGE_CM: 30,        // furthest distance the sensor reads
@@ -65,13 +65,26 @@ const Core = (() => {
     return (Math.atan2(sideways, forward) * 180) / Math.PI;
   }
 
-  // The sensor hears an echo only if the car is in range and inside its cone.
+  // How far the car card is outside the cone, in cm, measured square to the cone's edge.
+  // Zero or less means some part of the card is inside, so the sound can bounce off it.
+  // forward, sideways: the car card's centre from the sensor card's centre, in shown cm.
+  // The card counts as wide as CARD_CM to each side of its centre's line (its sideways half-width);
+  // the cone starts at the sensor's centre and only points forward.
+  function coneOutsideCm(forward, sideways) {
+    if (forward <= 0) return Infinity;
+    const h = (CONFIG.CONE_HALF_DEG * Math.PI) / 180;
+    const nearSide = Math.abs(sideways) - (CONFIG.CARD_CM * CONFIG.SCALE) / 2;
+    return nearSide * Math.cos(h) - forward * Math.sin(h);
+  }
+
+  // The sensor hears an echo only if the car is in range and part of its card is inside the cone.
+  // cm: the distance (gap between the cards). forward, sideways: the car card's centre, as above.
   // wasInside is the last answer (true or false; null if there is none). It makes the
-  // cone's edge sticky by CONE_EDGE_DEG, so a car resting on the edge does not flicker.
-  function hears(cm, angleDeg, wasInside = null) {
-    const margin = wasInside === null ? 0 : wasInside ? CONFIG.CONE_EDGE_DEG : -CONFIG.CONE_EDGE_DEG;
+  // cone's edge sticky by CONE_EDGE_CM, so a car resting on the edge does not flicker.
+  function hears(cm, forward, sideways, wasInside = null) {
+    const margin = wasInside === null ? 0 : wasInside ? CONFIG.CONE_EDGE_CM : -CONFIG.CONE_EDGE_CM;
     const inRange = cm <= CONFIG.RANGE_CM;
-    const inCone = Math.abs(angleDeg) <= CONFIG.CONE_HALF_DEG + margin;
+    const inCone = coneOutsideCm(forward, sideways) <= margin;
     return { inRange, inCone, heard: inRange && inCone };
   }
 
@@ -127,7 +140,7 @@ const Core = (() => {
   }
 
   return {
-    CONFIG, gapFromCentres, fromTracked, echoMs, measure, bearingDeg, hears,
+    CONFIG, gapFromCentres, fromTracked, echoMs, measure, bearingDeg, coneOutsideCm, hears,
     cycleMs, advancePulse, pulseAt, makeSmoother, makeHold,
   };
 })();

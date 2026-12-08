@@ -1,6 +1,7 @@
 // blind.js — the Blind spot step. Both pages (ar.html and 2d.html) run this same code.
 // It is built like echo.js. Each page gives it the same two functions:
 //   read()      -> { sensorSeen, carSeen, forward, sideways, centreForward, centreSideways }
+//                  forward/sideways: the gap between the cards; centre…: centre to centre. All in shown cm.
 //   draw(view)  -> draws the cone and the pulse for that page
 // The lesson: the sensor only hears inside a cone. A car outside the cone sends
 // no echo back, so the distance goes blank even though the car is close.
@@ -44,7 +45,7 @@ const BlindStep = (() => {
     let prediction = null, predictionSeconds = null;
 
     const gapSmoother = Core.makeSmoother();     // gap between the card edges: the distance
-    const centreSmoother = Core.makeSmoother();  // centre to centre: the direction
+    const centreSmoother = Core.makeSmoother();  // centre to centre: the direction and the cone test
     const hold = Core.makeHold();
     let phase = 0;
     let frames = 0, activeMs = 0;
@@ -115,12 +116,12 @@ const BlindStep = (() => {
       } : null, now);
       if (held.state === 'lost') { gapSmoother.reset(); centreSmoother.reset(); }
 
-      // Distance from the gap, angle from the centres, then: does the sensor hear the car?
+      // Distance from the gap, angle from the centres, then: is any part of the car card in the cone?
       let cm = null, angle = null, h = null;
       if (held.value) {
         cm = Core.measure(held.value.gap.forward, held.value.gap.sideways).cm;
         angle = Core.bearingDeg(held.value.centre.forward, held.value.centre.sideways);
-        h = Core.hears(cm, angle, wasInside);
+        h = Core.hears(cm, held.value.centre.forward, held.value.centre.sideways, wasInside);
         if (wasInside === true && !h.inCone) {
           coneExits++;
           if (state === 'explore') exitedWhileExploring = true;

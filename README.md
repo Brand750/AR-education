@@ -28,7 +28,7 @@ One core, two inputs. `core.js` only sees the car's position measured from the s
 |---|---|
 | `core.js` | Position in; distance, echo time and pulse timing out. Constants to set after the tracking test are at the top. |
 | `echo.js` | The Echo step, shared by both modes |
-| `blind.js` | The Blind spot step, shared by both modes: the sensor only hears inside a cone (15° each side), so a car beside it gives no reading |
+| `blind.js` | The Blind spot step, shared by both modes: the sensor only hears inside a cone (15° each side); the car is heard while any part of its card is in the cone, so a car beside it gives no reading |
 | `text.js` | Every word the student sees |
 | `log.js` | Saves finished steps to the phone |
 | `app.css` | Student screen styles |

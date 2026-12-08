@@ -67,7 +67,7 @@
       const s = sensorEl.object3D, c = carEl.object3D;
       const state = {
         sensorSeen: s.visible, carSeen: c.visible, forward: 0, sideways: 0,
-        centreForward: 0, centreSideways: 0,   // direction only; the Blind spot step uses it
+        centreForward: 0, centreSideways: 0,   // centre to centre in shown cm; the Blind spot step uses it
       };
       if (state.sensorSeen && state.carSeen) {
         // Car position as seen from the sensor card. Height (y) is ignored: both cards lie flat.
@@ -75,8 +75,8 @@
         const shown = Core.fromTracked(-v.z, v.x);   // forward = towards the top of the marker
         state.forward = shown.forward;
         state.sideways = shown.sideways;
-        state.centreForward = -v.z;
-        state.centreSideways = v.x;
+        state.centreForward = -v.z * C.MARKER_CM * C.SCALE;
+        state.centreSideways = v.x * C.MARKER_CM * C.SCALE;
       }
       return state;
     }

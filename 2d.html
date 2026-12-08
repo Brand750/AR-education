@@ -77,7 +77,7 @@
       const gap = Core.gapFromCentres(c.forward, c.sideways, CARD);
       return {
         sensorSeen: true, carSeen: true, forward: gap.forward, sideways: gap.sideways,
-        centreForward: c.forward, centreSideways: c.sideways,   // direction only; the Blind spot step uses it
+        centreForward: c.forward, centreSideways: c.sideways,   // centre to centre; the Blind spot step uses it
       };
     }
 
