@@ -14,7 +14,7 @@ Built so far: the tracking test page, the Echo step and the Blind spot step. Eac
 | `2d.html` | The same step with a finger, on a top view of the desk |
 | `cards.html` | Printable card sheet, 6 cm and 8 cm markers |
 | `tracking.html` | Tracking test: seen or lost, frame rate, lost count, distance; records the test table |
-| `log.html` | Shows the log saved on the phone |
+| `log.html` | Shows the log saved on the phone: N saved, M uploaded, Upload now, Copy as CSV |
 | `test.html` | Checks for `core.js` |
 
 Both step pages open the Echo step. Add `?step=blind` for the Blind spot step.
@@ -35,7 +35,8 @@ One core, two inputs. `core.js` only sees the car's position measured from the s
 | `text.js` | Every word the student sees |
 | `camera.js` | If the camera cannot be opened (denied or missing), one sentence and a button to the 2D page, same `?step=` and `?lang=`. Used by `ar.html` and `tracking.html` |
 | `session.js` | Pair code, phone ID and phone model, from `setup.html` or the address |
-| `log.js` | Saves log rows on the phone: one when the prediction is answered, one at Done, and one if the page closes before Done (`event` = `prediction`, `done`, `left`). Columns: the original 14, then `pairCode`, `phoneId`, `phoneModel`, `sessionId`, `event`, `recordId` |
+| `log.js` | Saves log rows on the phone: one when the prediction is answered, one at Done, and one if the page closes before Done (`event` = `prediction`, `done`, `left`). Columns: the original 14, then `pairCode`, `phoneId`, `phoneModel`, `sessionId`, `event`, `recordId`. The phone is the main store; rows are also uploaded to Firestore through its REST API (no library), with a queue that retries after each save, when the phone is back online and on page load |
+| `config.js` | Firestore project ID and web API key for the upload (placeholders until set; see `docs/firebase-setup.md`) |
 | `app.css` | Student screen styles |
 | `vendor/` | Fixed copies of A-Frame 1.6.0, AR.js 3.4.8 and its camera file, so nothing loads from another site |
 | `markers/` | Barcode markers 1 (Sensor), 2 (Car), 4 (Buzzer) from the 3×3 Hamming set; every pair differs in four cells |
