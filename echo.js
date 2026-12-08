@@ -37,7 +37,9 @@ const EchoStep = (() => {
     const elMs = $('n-ms'), elCm = $('n-cm'), elText = $('instruction'), elDone = $('done');
 
     let state = 'predict'; // predict -> intro -> explore -> done
-    const startedAt = performance.now();
+    // The clock starts when the student can act: the first frame where both cards are seen
+    // (in 2D that is the first frame), or the prediction tap if that comes first.
+    let startedAt = null;
     let prediction = null, predictionSeconds = null;
 
     const smoother = Core.makeSmoother();
@@ -52,6 +54,7 @@ const EchoStep = (() => {
     ui.querySelectorAll('.option').forEach((btn) => {
       btn.addEventListener('click', () => {
         prediction = btn.dataset.answer;
+        if (startedAt === null) startedAt = performance.now();
         predictionSeconds = (performance.now() - startedAt) / 1000;
         $('predict').hidden = true;
         state = 'intro';
@@ -91,6 +94,10 @@ const EchoStep = (() => {
       requestAnimationFrame(tick);
       const dt = lastTick === null ? 0 : Math.min(now - lastTick, 100);
       lastTick = now;
+      if (startedAt === null && state === 'predict') {
+        const r = read();
+        if (r.sensorSeen && r.carSeen) startedAt = now;
+      }
       if (state === 'predict' || state === 'done') { draw({ pulse: null }); return; }
 
       const raw = read();
