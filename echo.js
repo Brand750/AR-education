@@ -58,28 +58,36 @@ const EchoStep = (() => {
         predictionSeconds = (performance.now() - startedAt) / 1000;
         $('predict').hidden = true;
         state = 'intro';
+        Log.save(Log.row('prediction', snapshot()));
       });
     });
 
     elDone.addEventListener('click', () => {
       state = 'done';
-      Log.save({
-        savedAt: new Date().toISOString(),
+      Log.save(Log.row('done', snapshot()));
+      elDone.hidden = true;
+      $('finish').hidden = false;
+    });
+
+    // Closed before Done: save what is known so far.
+    Log.onLeave(() => (state === 'done' ? null : Log.row('left', snapshot())));
+
+    // The step's log fields, as they are now. Used for every event.
+    function snapshot() {
+      return {
         step: 'echo',
         mode,
         lang: Txt.lang,
         prediction,
-        predictionCorrect: prediction === CORRECT,
-        predictionSeconds: round(predictionSeconds, 1),
+        predictionCorrect: prediction === null ? null : prediction === CORRECT,
+        predictionSeconds: predictionSeconds === null ? null : round(predictionSeconds, 1),
         stepSeconds: round((performance.now() - startedAt) / 1000, 1),
         fps: activeMs > 0 ? round((frames * 1000) / activeMs, 1) : null,
         sensorLost: lost.sensor,
         carLost: lost.car,
         device: navigator.userAgent,
-      });
-      elDone.hidden = true;
-      $('finish').hidden = false;
-    });
+      };
+    }
 
     function round(v, digits) {
       const k = 10 ** digits;

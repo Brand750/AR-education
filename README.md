@@ -35,7 +35,7 @@ One core, two inputs. `core.js` only sees the car's position measured from the s
 | `text.js` | Every word the student sees |
 | `camera.js` | If the camera cannot be opened (denied or missing), one sentence and a button to the 2D page, same `?step=` and `?lang=`. Used by `ar.html` and `tracking.html` |
 | `session.js` | Pair code, phone ID and phone model, from `setup.html` or the address |
-| `log.js` | Saves finished steps to the phone |
+| `log.js` | Saves log rows on the phone: one when the prediction is answered, one at Done, and one if the page closes before Done (`event` = `prediction`, `done`, `left`). Columns: the original 14, then `pairCode`, `phoneId`, `phoneModel`, `sessionId`, `event`, `recordId` |
 | `app.css` | Student screen styles |
 | `vendor/` | Fixed copies of A-Frame 1.6.0, AR.js 3.4.8 and its camera file, so nothing loads from another site |
 | `markers/` | Barcode markers 1 (Sensor), 2 (Car), 4 (Buzzer) from the 3×3 Hamming set; every pair differs in four cells |
