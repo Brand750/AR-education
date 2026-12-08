@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>core.js checks</title>
+  <title>Checks</title>
   <style>
     body { font: 15px/1.5 ui-monospace, Menlo, monospace; margin: 16px; }
     .pass { color: #13803c; } .fail { color: #c22a2a; font-weight: 700; }
@@ -14,6 +14,8 @@
   <div id="out"></div>
 
   <script src="core.js"></script>
+  <script src="session.js"></script>
+  <script src="log.js"></script>
   <script>
     // Typed values in, expected numbers out. Open this page to run the checks.
     const out = document.getElementById('out');
@@ -124,9 +126,118 @@
     check('seen again -> live', hold.update(true, 9, 900).state, 'live');
     check('never seen -> lost', Core.makeHold(600).update(false, null, 0).state, 'lost');
 
-    const s = document.getElementById('summary');
-    s.textContent = failed ? `${failed} of ${total} checks failed` : `All ${total} checks passed`;
-    s.className = failed ? 'fail' : 'pass';
+    // ---- Log schema (log.js, session.js) ----
+    function heading(text) {
+      const h = document.createElement('h2');
+      h.textContent = text;
+      out.appendChild(h);
+    }
+    heading('Log schema and upload queue');
+
+    const OLD_COLUMNS = [
+      'savedAt', 'step', 'mode', 'lang', 'prediction', 'predictionCorrect',
+      'predictionSeconds', 'stepSeconds', 'fps', 'sensorLost', 'carLost', 'device',
+      'coneExits', 'outsideSeconds',
+    ];
+    const NEW_COLUMNS = ['pairCode', 'phoneId', 'phoneModel', 'sessionId', 'event', 'recordId'];
+    check('old columns come first, unchanged and in order', Log.COLUMNS.slice(0, 14).join(','), OLD_COLUMNS.join(','));
+    check('new columns are added at the end', Log.COLUMNS.slice(14).join(','), NEW_COLUMNS.join(','));
+    check('20 columns in all', Log.COLUMNS.length, 20);
+
+    // A pretend phone storage, so the checks never touch the real log.
+    function memoryStorage() {
+      const m = {};
+      return { getItem: (k) => (k in m ? m[k] : null), setItem: (k, v) => { m[k] = String(v); }, removeItem: (k) => { delete m[k]; } };
+    }
+    // The same test the Firestore rules make (docs/firebase-setup.md).
+    function validRow(r) {
+      return Log.COLUMNS.every((c) => c in r || OLD_COLUMNS.includes(c))
+        && Log.EVENTS.includes(r.event)
+        && /^(P(0[1-9]|1[0-5]))?$/.test(r.pairCode)
+        && ['', 'HP1', 'HP2', 'own'].includes(r.phoneId)
+        && typeof r.recordId === 'string' && r.recordId.length > 0;
+    }
+
+    const noPair = Log.create({ storage: memoryStorage(), session: {}, send: null });
+    const r0 = noPair.row('prediction', { step: 'echo', mode: '2d', lang: 'id', prediction: 'later' });
+    const r1 = noPair.row('done', { step: 'echo', mode: '2d', lang: 'id', prediction: 'later' });
+    check('no pair code -> pairCode is empty', r0.pairCode, '');
+    check('no pair code -> phoneId is empty', r0.phoneId, '');
+    check('a row without a pair code is valid', validRow(r0), true);
+    check('a left row before the prediction is valid', validRow(noPair.row('left', { step: 'blind', prediction: null })), true);
+    check('Firestore gets all 20 fields', Object.keys(Log.toFirestore(r0).fields).length, 20);
+    check('Firestore: empty pair code is an empty string', Log.toFirestore(r0).fields.pairCode.stringValue, '');
+    check('Firestore: missing Blind spot fields are null', Log.toFirestore(r0).fields.coneExits.nullValue, null);
+    check('rows of one page load share a sessionId', r0.sessionId === r1.sessionId, true);
+    check('each row has its own recordId', r0.recordId !== r1.recordId, true);
+    check('an unknown event is not valid', validRow({ ...r0, event: 'quit' }), false);
+    check('pair code P16 is not valid', validRow({ ...r0, pairCode: 'P16' }), false);
+
+    const withPair = Log.create({ storage: memoryStorage(), session: { pairCode: 'P07', phoneId: 'HP2', phoneModel: 'Redmi Note 12' }, send: null });
+    const rp = withPair.row('done', { step: 'blind' });
+    check('pair code is copied into the row', rp.pairCode, 'P07');
+    check('phone model is copied into the row', rp.phoneModel, 'Redmi Note 12');
+    check('the step fields stay in the row', rp.step, 'blind');
+
+    check('setup: P01 is a pair code', Session.cleanPair('P01'), 'P01');
+    check('setup: p15 is read as P15', Session.cleanPair(' p15 '), 'P15');
+    check('setup: P00 is not a pair code', Session.cleanPair('P00'), null);
+    check('setup: P16 is not a pair code', Session.cleanPair('P16'), null);
+    check('setup: hp1 is read as HP1', Session.cleanPhone('hp1'), 'HP1');
+    check('setup: HP3 is not a phone', Session.cleanPhone('HP3'), null);
+
+    // CSV: header in column order; a row saved before the new columns still exports.
+    const csvLog = Log.create({ storage: memoryStorage(), session: {}, send: null, uploadOnSave: false });
+    csvLog.save({ savedAt: '2026-11-20T10:00:00Z', step: 'echo', mode: '2d', prediction: 'later' });
+    const csv = csvLog.toCsv().split('\n');
+    check('CSV header is the columns in order', csv[0], Log.COLUMNS.join(','));
+    check('an old row exports with empty new cells', csv[1].endsWith(',"","","","","",""'), true);
+    check('an old row (no recordId) is not queued', csvLog.counts().local, 1);
+    check('not configured -> upload says so', csvLog.configured, false);
+
+    // The queue: offline -> refused -> accepted. Nothing is lost on the way.
+    (async () => {
+      let answer = 'offline';
+      const sent = [];
+      const fakeSend = (row) => {
+        sent.push(row.recordId);
+        if (answer === 'offline') return Promise.reject(new TypeError('Failed to fetch'));
+        return Promise.resolve({ ok: answer === 200 || answer === 409, status: answer });
+      };
+      const q = Log.create({ storage: memoryStorage(), session: { pairCode: 'P01' }, send: fakeSend, uploadOnSave: false });
+      q.save(q.row('prediction', { step: 'echo' }));
+      q.save(q.row('done', { step: 'echo' }));
+      check('two saved rows wait in the queue', q.counts().waiting, 2);
+
+      let res = await q.upload();
+      check('offline: upload stops at the first row', res.offline && sent.length === 1, true);
+      check('offline: both rows still wait', q.counts().waiting, 2);
+
+      answer = 503;
+      res = await q.upload();
+      check('server error: rows are counted as refused', res.failed, 2);
+      check('server error: both rows still wait', q.counts().waiting, 2);
+
+      answer = 200;
+      res = await q.upload();
+      check('retry: both rows are uploaded', res.sent, 2);
+      check('retry: nothing waits any more', q.counts().waiting, 0);
+      check('uploaded rows get uploadedAt', !!q.all()[0].uploadedAt, true);
+      check('uploaded rows stay on the phone', q.counts().saved, 2);
+
+      const before = sent.length;
+      await q.upload();
+      check('an empty queue sends nothing', sent.length, before);
+
+      q.save(q.row('left', { step: 'echo' }));
+      answer = 409;
+      res = await q.upload();
+      check('409 (already uploaded) counts as uploaded', q.counts().waiting === 0 && res.sent === 1, true);
+
+      const s = document.getElementById('summary');
+      s.textContent = failed ? `${failed} of ${total} checks failed` : `All ${total} checks passed`;
+      s.className = failed ? 'fail' : 'pass';
+    })();
   </script>
 </body>
 </html>

@@ -15,7 +15,7 @@ Built so far: the tracking test page, the Echo step and the Blind spot step. Eac
 | `cards.html` | Printable card sheet, 6 cm and 8 cm markers |
 | `tracking.html` | Tracking test: seen or lost, frame rate, lost count, distance; records the test table |
 | `log.html` | Shows the log saved on the phone: N saved, M uploaded, Upload now, Copy as CSV |
-| `test.html` | Checks for `core.js` |
+| `test.html` | Checks for `core.js`, the log columns and the upload queue |
 
 Both step pages open the Echo step. Add `?step=blind` for the Blind spot step.
 
