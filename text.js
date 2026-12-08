@@ -22,6 +22,8 @@ const Text = (() => {
       sensor: 'Sensor',
       car: 'Mobil',
       buzzer: 'Buzzer',
+      cameraFailed: 'Kamera tidak bisa dibuka.',
+      open2d: 'Buka versi 2D',
       blind: {
         title: 'Titik buta',
         angle: 'Sudut',
@@ -58,6 +60,8 @@ const Text = (() => {
       sensor: 'Sensor',
       car: 'Car',
       buzzer: 'Buzzer',
+      cameraFailed: 'The camera could not be opened.',
+      open2d: 'Open the 2D version',
       blind: {
         title: 'Blind spot',
         angle: 'Angle',

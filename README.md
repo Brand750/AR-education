@@ -30,6 +30,7 @@ One core, two inputs. `core.js` only sees the car's position measured from the s
 | `echo.js` | The Echo step, shared by both modes |
 | `blind.js` | The Blind spot step, shared by both modes: the sensor only hears inside a cone (15° each side); the car is heard while any part of its card is in the cone, so a car beside it gives no reading |
 | `text.js` | Every word the student sees |
+| `camera.js` | If the camera cannot be opened (denied or missing), one sentence and a button to the 2D page, same `?step=` and `?lang=`. Used by `ar.html` and `tracking.html` |
 | `log.js` | Saves finished steps to the phone |
 | `app.css` | Student screen styles |
 | `vendor/` | Fixed copies of A-Frame 1.6.0, AR.js 3.4.8 and its camera file, so nothing loads from another site |
