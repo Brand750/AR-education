@@ -52,6 +52,7 @@ const BlindStep = (() => {
     let wasSeen = { sensor: false, car: false };
     let wasInside = null;                        // null = no reading yet
     let coneExits = 0, outsideMs = 0;
+    let exitedWhileExploring = false, reentries = 0;   // "Selesai" waits for: leave the cone, then come back in
     let lastTick = null, lastNumbers = 0, lastText = '';
 
     ui.querySelectorAll('.option').forEach((btn) => {
@@ -120,7 +121,14 @@ const BlindStep = (() => {
         cm = Core.measure(held.value.gap.forward, held.value.gap.sideways).cm;
         angle = Core.bearingDeg(held.value.centre.forward, held.value.centre.sideways);
         h = Core.hears(cm, angle, wasInside);
-        if (wasInside === true && !h.inCone) coneExits++;
+        if (wasInside === true && !h.inCone) {
+          coneExits++;
+          if (state === 'explore') exitedWhileExploring = true;
+        }
+        if (wasInside === false && h.inCone && exitedWhileExploring) {
+          reentries++;
+          if (elDone.hidden && reentries >= C.DONE_BLIND_REENTRIES) elDone.hidden = false;
+        }
         if (!h.inCone) outsideMs += dt;
         wasInside = h.inCone;
       } else {
@@ -141,7 +149,7 @@ const BlindStep = (() => {
         phase = Core.advancePulse(phase, dt, reach, state === 'intro');
         if (phase >= 1) {
           phase -= 1;
-          if (state === 'intro') { state = 'explore'; elDone.hidden = false; }
+          if (state === 'intro') state = 'explore';
         }
         pulse = Core.pulseAt(phase);
         if (!h.heard && pulse.leg === 'back') pulse = null;

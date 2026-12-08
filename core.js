@@ -20,6 +20,10 @@ const Core = (() => {
     SLOWDOWN: 2000,      // the pulse on screen is this many times slower than real sound
     INTRO_SLOWDOWN: 3,   // the first "there and back" pulse is slower still
     MIN_CYCLE_MS: 700,   // shortest pulse loop, so it never flickers
+
+    // --- when "Selesai" appears ---
+    DONE_ECHO_SPAN_CM: 10,     // Echo: the distance must have moved this much (largest minus smallest seen)
+    DONE_BLIND_REENTRIES: 1,   // Blind spot: times the car must leave the cone and come back in
   };
 
   // Centre-to-centre position of the two cards -> gap between their edges.

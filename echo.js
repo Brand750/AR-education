@@ -47,6 +47,7 @@ const EchoStep = (() => {
     const lost = { sensor: 0, car: 0 };
     let wasSeen = { sensor: false, car: false };
     let lastTick = null, lastNumbers = 0, lastText = '';
+    let minCm = Infinity, maxCm = -Infinity;     // distances seen while exploring; "Selesai" waits for real movement
 
     ui.querySelectorAll('.option').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -118,9 +119,16 @@ const EchoStep = (() => {
         phase = Core.advancePulse(phase, dt, m.cm, state === 'intro');
         if (phase >= 1) {
           phase -= 1;
-          if (state === 'intro') { state = 'explore'; elDone.hidden = false; }
+          if (state === 'intro') state = 'explore';
         }
         pulse = Core.pulseAt(phase);
+      }
+
+      // "Selesai" appears only once the car has really been moved closer and further.
+      if (state === 'explore' && reading) {
+        minCm = Math.min(minCm, m.cm);
+        maxCm = Math.max(maxCm, m.cm);
+        if (elDone.hidden && maxCm - minCm >= Core.CONFIG.DONE_ECHO_SPAN_CM) elDone.hidden = false;
       }
 
       // One instruction at a time.
