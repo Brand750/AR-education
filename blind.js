@@ -8,7 +8,7 @@
 
 const BlindStep = (() => {
   function start({ mode, read, draw }) {
-    const t = Text.t, b = Text.t.blind;
+    const t = Txt.t, b = Txt.t.blind;
     const C = Core.CONFIG;
     const CORRECT = 'nothing';
     document.title = b.title;
@@ -74,7 +74,7 @@ const BlindStep = (() => {
         savedAt: new Date().toISOString(),
         step: 'blind',
         mode,
-        lang: Text.lang,
+        lang: Txt.lang,
         prediction,
         predictionCorrect: prediction === CORRECT,
         predictionSeconds: round(predictionSeconds, 1),

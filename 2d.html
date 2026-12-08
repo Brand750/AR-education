@@ -1,5 +1,5 @@
 <!doctype html>
-<html>
+<html lang="id">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
@@ -22,6 +22,18 @@
     // 2D input: a top view of the desk. The car is moved with a finger.
     const canvas = document.getElementById('desk');
     const ctx = canvas.getContext('2d');
+    // Older Safari (before 16) has no roundRect. Same shape for the one radius this page uses.
+    if (!ctx.roundRect) {
+      CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) {
+        r = Math.max(0, Math.min(Number(r) || 0, w / 2, h / 2));
+        this.moveTo(x + r, y);
+        this.arcTo(x + w, y, x + w, y + h, r);
+        this.arcTo(x + w, y + h, x, y + h, r);
+        this.arcTo(x, y + h, x, y, r);
+        this.arcTo(x, y, x + w, y, r);
+        this.closePath();
+      };
+    }
     const CARD = Core.CONFIG.CARD_CM;
     const TOP = 100, BOTTOM = 110;      // space kept for the numbers and the panel (px)
 
@@ -166,8 +178,8 @@
     function draw(view) {
       ctx.clearRect(0, 0, W, H);
       if (view.cone) drawCone(view.cone);
-      drawCard(sensor, Text.t.sensor, '#16202e', true, PICS.sensor);
-      drawCard(car, Text.t.car, '#5b6b7f', false, PICS.car);
+      drawCard(sensor, Txt.t.sensor, '#16202e', true, PICS.sensor);
+      drawCard(car, Txt.t.car, '#5b6b7f', false, PICS.car);
 
       if (!view.pulse || view.pulse.leg === 'rest') return;
       if (view.cone && view.pulse.leg === 'out') return drawConePulse(view.pulse.along, view.cone);

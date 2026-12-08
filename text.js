@@ -1,7 +1,7 @@
 // text.js — every word the student sees, in one place.
 // Bahasa Indonesia is the default; add ?lang=en to the address for English.
 
-const Text = (() => {
+const Txt = (() => {
   const STRINGS = {
     id: {
       echoTime: 'Waktu gema',

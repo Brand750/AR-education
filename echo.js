@@ -6,7 +6,7 @@
 
 const EchoStep = (() => {
   function start({ mode, read, draw }) {
-    const t = Text.t;
+    const t = Txt.t;
     const CORRECT = 'later';
 
     const ui = document.createElement('div');
@@ -67,7 +67,7 @@ const EchoStep = (() => {
         savedAt: new Date().toISOString(),
         step: 'echo',
         mode,
-        lang: Text.lang,
+        lang: Txt.lang,
         prediction,
         predictionCorrect: prediction === CORRECT,
         predictionSeconds: round(predictionSeconds, 1),

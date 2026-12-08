@@ -18,7 +18,7 @@
     shown = true;
     const box = document.createElement('div');
     box.id = 'camera-fail';
-    box.lang = Text.lang;
+    box.lang = Txt.lang;
     box.setAttribute('role', 'alert');
     box.style.cssText =
       'position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;' +
@@ -30,9 +30,9 @@
         <a style="display:block;text-align:center;text-decoration:none;font-size:18px;border-radius:10px;
                   padding:12px 18px;background:#1f6fd0;color:#fff;"></a>
       </div>`;
-    box.querySelector('p').textContent = Text.t.cameraFailed;
+    box.querySelector('p').textContent = Txt.t.cameraFailed;
     const link = box.querySelector('a');
-    link.textContent = Text.t.open2d;
+    link.textContent = Txt.t.open2d;
     link.href = twoDHref();
     document.body.appendChild(box);
   }
