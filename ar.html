@@ -43,6 +43,7 @@
   </a-scene>
 
   <script src="core.js"></script>
+  <script src="session.js"></script>
   <script src="log.js"></script>
   <script src="echo.js"></script>
   <script src="blind.js"></script>
@@ -153,6 +154,7 @@
 
     // Echo by default; add ?step=blind for the Blind spot step.
     const Step = new URLSearchParams(location.search).get('step') === 'blind' ? BlindStep : EchoStep;
+    Session.badge();
     Step.start({ mode: 'ar', read, draw });
   </script>
 </body>

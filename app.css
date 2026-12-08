@@ -103,3 +103,17 @@ button {
   color: var(--ink);
   text-align: left;
 }
+
+/* Pair code (session.js): very small, bottom right, under the panel. */
+.pair-badge {
+  position: fixed;
+  right: 12px;
+  bottom: max(0px, calc(env(safe-area-inset-bottom) - 14px));
+  z-index: 11;
+  pointer-events: none;
+  font-size: 9px;
+  line-height: 10px;
+  letter-spacing: 0.04em;
+  color: var(--ink);
+  opacity: 0.45;
+}

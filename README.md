@@ -9,6 +9,7 @@ Built so far: the tracking test page, the Echo step and the Blind spot step. Eac
 | Page | What it is |
 |---|---|
 | `index.html` | Researcher menu |
+| `setup.html` | Researcher only: pair code (P01–P15), phone ID (HP1, HP2, own phone) and phone model, saved on the phone |
 | `ar.html` | A step with cards (AR.js barcode markers, A-Frame) |
 | `2d.html` | The same step with a finger, on a top view of the desk |
 | `cards.html` | Printable card sheet, 6 cm and 8 cm markers |
@@ -17,6 +18,8 @@ Built so far: the tracking test page, the Echo step and the Blind spot step. Eac
 | `test.html` | Checks for `core.js` |
 
 Both step pages open the Echo step. Add `?step=blind` for the Blind spot step.
+
+Set the pair code on `setup.html` before handing over the phone, or add it to the address: `2d.html?p=P01&ph=HP1`. The step pages show the pair code very small in the bottom corner. Without one, the steps still run and the log has an empty pair code.
 
 Add `?lang=en` to a step page or the card sheet for English (`?step=blind&lang=en` for both). The default is Bahasa Indonesia.
 
@@ -31,6 +34,7 @@ One core, two inputs. `core.js` only sees the car's position measured from the s
 | `blind.js` | The Blind spot step, shared by both modes: the sensor only hears inside a cone (15° each side); the car is heard while any part of its card is in the cone, so a car beside it gives no reading |
 | `text.js` | Every word the student sees |
 | `camera.js` | If the camera cannot be opened (denied or missing), one sentence and a button to the 2D page, same `?step=` and `?lang=`. Used by `ar.html` and `tracking.html` |
+| `session.js` | Pair code, phone ID and phone model, from `setup.html` or the address |
 | `log.js` | Saves finished steps to the phone |
 | `app.css` | Student screen styles |
 | `vendor/` | Fixed copies of A-Frame 1.6.0, AR.js 3.4.8 and its camera file, so nothing loads from another site |

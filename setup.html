@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Session setup</title>
+  <style>
+    body { font: 17px/1.5 system-ui, -apple-system, sans-serif; margin: 24px auto; max-width: 520px; padding: 0 16px; color: #16202e; }
+    h1 { font-size: 22px; }
+    label { display: block; margin: 18px 0 4px; font-weight: 600; }
+    label small { font-weight: 400; opacity: 0.7; }
+    input, select { font: inherit; width: 100%; padding: 10px 12px; border: 1px solid #c9d1dc; border-radius: 10px; background: #fff; color: inherit; }
+    input[aria-invalid="true"] { border-color: #c22a2a; }
+    .err { color: #c22a2a; font-size: 14px; min-height: 1.4em; margin: 4px 0 0; }
+    button { font: inherit; padding: 10px 16px; border: 0; border-radius: 10px; background: #1f6fd0; color: #fff; margin: 20px 8px 0 0; }
+    button.quiet { background: #e4e8ee; color: #16202e; }
+    .now { margin-top: 24px; padding: 12px 14px; border-radius: 10px; background: #eef3fa; font-size: 15px; }
+    .now code { word-break: break-all; }
+    a { color: #1f6fd0; }
+  </style>
+</head>
+<body>
+  <h1>Session setup</h1>
+  <p>Researcher only. Set this once per pair, before handing over the phone. Every log row on this phone carries these values.</p>
+
+  <form id="form" novalidate>
+    <label for="pair">Pair code <small>P01 – P15</small></label>
+    <input id="pair" autocomplete="off" autocapitalize="characters" placeholder="P01">
+    <p class="err" id="pair-err"></p>
+
+    <label for="phone">Phone ID</label>
+    <select id="phone">
+      <option value="">– choose –</option>
+      <option value="HP1">HP1</option>
+      <option value="HP2">HP2</option>
+      <option value="own">Own phone</option>
+    </select>
+    <p class="err" id="phone-err"></p>
+
+    <label for="model">Phone model <small>as typed, e.g. iPhone 13, Redmi Note 12</small></label>
+    <input id="model" autocomplete="off" maxlength="60">
+
+    <button type="submit">Save</button>
+    <button type="button" class="quiet" id="clear">Clear</button>
+    <span id="note"></span>
+  </form>
+
+  <div class="now" id="now"></div>
+
+  <p><a href="index.html">Back to the menu</a></p>
+
+  <script src="session.js"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+
+    function fill(s) {
+      $('pair').value = s.pairCode;
+      $('phone').value = s.phoneId;
+      $('model').value = s.phoneModel;
+      show(s);
+    }
+
+    function show(s) {
+      const box = $('now');
+      if (!s.pairCode) { box.textContent = 'No pair code set. Steps still run; log rows get an empty pair code.'; return; }
+      const q = `?p=${s.pairCode}` + (s.phoneId ? `&ph=${s.phoneId}` : '');
+      box.innerHTML = '';
+      box.append(`Saved: ${s.pairCode} · ${s.phoneId || 'no phone ID'} · ${s.phoneModel || 'no model'}.`,
+        document.createElement('br'), 'Same codes from an address: ');
+      const code = document.createElement('code');
+      code.textContent = '2d.html' + q;
+      box.append(code);
+    }
+
+    fill(Session.load());
+
+    $('form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const pair = Session.cleanPair($('pair').value);
+      const pairOk = !!pair;
+      $('pair').setAttribute('aria-invalid', String(!pairOk));
+      $('pair-err').textContent = pairOk ? '' : 'Use P01 to P15.';
+      const phoneOk = !!$('phone').value;
+      $('phone-err').textContent = phoneOk ? '' : 'Choose a phone.';
+      if (!pairOk || !phoneOk) { $('note').textContent = ''; return; }
+      const s = Session.save({ pairCode: pair, phoneId: $('phone').value, phoneModel: $('model').value });
+      fill(s);
+      $('note').textContent = 'Saved.';
+    });
+
+    $('clear').addEventListener('click', () => {
+      Session.clear();
+      fill(Session.load());
+      $('pair-err').textContent = $('phone-err').textContent = '';
+      $('note').textContent = 'Cleared.';
+    });
+  </script>
+</body>
+</html>
