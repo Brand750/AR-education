@@ -55,6 +55,10 @@ python3 -m http.server 8000
 
 Then open `http://localhost:8000`. The 2D page and the checks work on a laptop; the AR pages need a camera.
 
+## Log upload
+
+Rows stay on the phone and are also uploaded to Firestore once `config.js` has the project values. `docs/firebase-setup.md` has the steps to create the project, the security rules (create only, no reading from the web) and how to export the data to CSV.
+
 ## Tracking test
 
 Print `cards.html` at 100% on matte paper and check the 10 cm line with a ruler. Open `tracking.html`, pick the marker size, type the condition, and press Record. Each 20-second recording adds a row; Copy table gives CSV.
