@@ -24,6 +24,14 @@ const Core = (() => {
     // --- when "Selesai" appears ---
     DONE_ECHO_SPAN_CM: 10,     // Echo: the distance must have moved this much (largest minus smallest seen)
     DONE_BLIND_REENTRIES: 1,   // Blind spot: times the car must leave the cone and come back in
+
+    // --- Parking sensor step ---
+    THRESHOLD_EDGE_CM: 1,      // once beeping, the car must be this far back past the line before it stops
+    THRESHOLD_MIN_CM: 2,       // the line cannot be set closer than this (the car must be able to cross it)
+    DONE_PARKING_CROSSINGS: 2, // Parking: times the car must cross the line inward and back out
+    BEEP_PERIOD_MS: 300,       // one beep every 300 ms while the car is past the line
+    BEEP_MS: 120,              // each beep lasts 120 ms
+    BEEP_HZ: 2000,             // beep pitch
   };
 
   // Centre-to-centre position of the two cards -> gap between their edges.
@@ -88,6 +96,43 @@ const Core = (() => {
     return { inRange, inCone, heard: inRange && inCone };
   }
 
+  // Parking sensor: the controller's one rule, "closer than the line -> beep".
+  // distance, threshold: in cm (null when there is no reading or no line yet).
+  // wasBeeping: the last answer (true or false; null if there is none).
+  // It starts the moment the car is closer than the line, and stops only once the car is
+  // THRESHOLD_EDGE_CM back past it, so a car resting on the line does not chatter.
+  function isBeeping(distance, threshold, wasBeeping = null) {
+    if (distance === null || threshold === null || distance === undefined || threshold === undefined) return false;
+    if (wasBeeping === true) return distance < threshold + CONFIG.THRESHOLD_EDGE_CM;
+    return distance < threshold;
+  }
+
+  // Can the line be set at this distance? Needs a reading, and room for the car to cross it.
+  function canSetThreshold(distance) {
+    return distance !== null && distance !== undefined &&
+      distance >= CONFIG.THRESHOLD_MIN_CM && distance <= CONFIG.RANGE_CM;
+  }
+
+  // Counts how often the car crossed the line. Feed it one beeping answer per frame
+  // (null when there is no reading: a lost card is not a crossing).
+  // inward: times the beeping started; outward: times it stopped.
+  // reset(start): forget the last answer, or set it (false = the car starts outside the line).
+  function makeCrossingCounter() {
+    let last = null, inward = 0, outward = 0;
+    return {
+      push(beeping) {
+        if (beeping !== null && last !== null && beeping !== last) {
+          if (beeping) inward++; else outward++;
+        }
+        last = beeping;
+        return { inward, outward };
+      },
+      reset(start = null) { last = start; },
+      get inward() { return inward; },
+      get outward() { return outward; },
+    };
+  }
+
   // The slow-motion pulse. phase runs 0..1 through one loop:
   // 0–0.45 going out, 0.45–0.9 coming back, 0.9–1 a short rest.
   const OUT_END = 0.45, BACK_END = 0.9;
@@ -142,5 +187,6 @@ const Core = (() => {
   return {
     CONFIG, gapFromCentres, fromTracked, echoMs, measure, bearingDeg, coneOutsideCm, hears,
     cycleMs, advancePulse, pulseAt, makeSmoother, makeHold,
+    isBeeping, canSetThreshold, makeCrossingCounter,
   };
 })();

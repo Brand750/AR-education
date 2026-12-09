@@ -2,7 +2,7 @@
 
 AR Sensor Cards: students move printed cards under a phone camera to see how an ultrasonic sensor measures distance. This repository holds the prototype, a static page served by GitHub Pages.
 
-Built so far: the tracking test page, the Echo step and the Blind spot step. Each step runs in two modes (real cards, or a finger on a flat screen).
+Built so far: the tracking test page, the Echo step, the Blind spot step and the Parking sensor step. Each step runs in two modes (real cards, or a finger on a flat screen).
 
 ## Pages
 
@@ -17,7 +17,7 @@ Built so far: the tracking test page, the Echo step and the Blind spot step. Eac
 | `log.html` | Shows the log saved on the phone: N saved, M uploaded, Upload now, Copy as CSV |
 | `test.html` | Checks for `core.js`, the log columns and the upload queue |
 
-Both step pages open the Echo step. Add `?step=blind` for the Blind spot step.
+Both step pages open the Echo step. Add `?step=blind` for the Blind spot step, or `?step=parking` for the Parking sensor step.
 
 Set the pair code on `setup.html` before handing over the phone, or add it to the address: `2d.html?p=P01&ph=HP1`. The step pages show the pair code very small in the bottom corner. Without one, the steps still run and the log has an empty pair code.
 
@@ -25,17 +25,18 @@ Add `?lang=en` to a step page or the card sheet for English (`?step=blind&lang=e
 
 ## How it is built
 
-One core, two inputs. `core.js` only sees the car's position measured from the sensor (forward and sideways). `ar.html` gets that position from two tracked cards; `2d.html` gets it from a dragged picture. `echo.js` runs the step itself (question, numbers, wording, log) and is the same file for both pages. `blind.js` does the same for the Blind spot step.
+One core, two inputs. `core.js` only sees the car's position measured from the sensor (forward and sideways). `ar.html` gets that position from two tracked cards; `2d.html` gets it from a dragged picture. `echo.js` runs the step itself (question, numbers, wording, log) and is the same file for both pages. `blind.js` and `parking.js` do the same for the Blind spot and Parking sensor steps.
 
 | File | Job |
 |---|---|
 | `core.js` | Position in; distance, echo time and pulse timing out. Constants to set after the tracking test are at the top. |
 | `echo.js` | The Echo step, shared by both modes |
 | `blind.js` | The Blind spot step, shared by both modes: the sensor only hears inside a cone (15° each side); the car is heard while any part of its card is in the cone, so a car beside it gives no reading |
+| `parking.js` | The Parking sensor step, shared by both modes: sense (distance), decide (closer than the line?), act (the buzzer beeps). The student places the car and taps to set the line (`thresholdCm`); the controller's one rule is `Core.isBeeping`, which stops only 1 cm back past the line so it does not chatter. Beeps are made with Web Audio (no sound file), started by the prediction tap. The Buzzer card (marker 4) is optional in AR; without it a small buzzer icon shakes on screen. Done appears after the car has crossed the line in and out twice |
 | `text.js` | Every word the student sees |
 | `camera.js` | If the camera cannot be opened (denied or missing), one sentence and a button to the 2D page, same `?step=` and `?lang=`. Used by `ar.html` and `tracking.html` |
 | `session.js` | Pair code, phone ID and phone model, from `setup.html` or the address |
-| `log.js` | Saves log rows on the phone: one when the prediction is answered, one at Done, and one if the page closes before Done (`event` = `prediction`, `done`, `left`). Columns: the original 14, then `pairCode`, `phoneId`, `phoneModel`, `sessionId`, `event`, `recordId`. The phone is the main store; rows are also uploaded to Firestore through its REST API (no library), with a queue that retries after each save, when the phone is back online and on page load |
+| `log.js` | Saves log rows on the phone: one when the prediction is answered, one at Done, and one if the page closes before Done (`event` = `prediction`, `done`, `left`). Columns: the original 14, then `pairCode`, `phoneId`, `phoneModel`, `sessionId`, `event`, `recordId`, then `thresholdCm`, `crossings`, `beepSeconds` (Parking sensor step only). The phone is the main store; rows are also uploaded to Firestore through its REST API (no library), with a queue that retries after each save, when the phone is back online and on page load |
 | `config.js` | Firestore project ID and web API key for the upload (placeholders until set; see `docs/firebase-setup.md`) |
 | `app.css` | Student screen styles |
 | `vendor/` | Fixed copies of A-Frame 1.6.0, AR.js 3.4.8 and its camera file, so nothing loads from another site |

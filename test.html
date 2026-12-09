@@ -126,6 +126,47 @@
     check('seen again -> live', hold.update(true, 9, 900).state, 'live');
     check('never seen -> lost', Core.makeHold(600).update(false, null, 0).state, 'lost');
 
+    // Parking sensor: "closer than the line -> beep", with a 1 cm edge so it does not chatter
+    check('no line yet -> silent', Core.isBeeping(5, null), false);
+    check('no reading -> silent', Core.isBeeping(null, 10), false);
+    check('closer than the line -> beeps', Core.isBeeping(9, 10), true);
+    check('further than the line -> silent', Core.isBeeping(11, 10), false);
+    check('exactly on the line -> silent', Core.isBeeping(10, 10), false);
+    check('was silent: 0.1 cm inside the line starts the beep', Core.isBeeping(9.9, 10, false), true);
+    check('was beeping: 0.9 cm back past the line keeps beeping', Core.isBeeping(10.9, 10, true), true);
+    check('was beeping: 1 cm back past the line stops', Core.isBeeping(11, 10, true), false);
+    check('was beeping: far away stops', Core.isBeeping(25, 10, true), false);
+    check('was beeping, then no reading -> silent', Core.isBeeping(null, 10, true), false);
+    // The car held at the line, wobbling by up to 0.5 cm: at most one change, never back and forth.
+    function holdAtLine(start, line = 10) {
+      let was = start, changes = 0;
+      for (const d of [10.5, 9.5, 10.4, 9.6, 10.5, 9.7, 10.2, 9.5, 10.5, 10.0, 9.5, 10.5]) {
+        const now = Core.isBeeping(d, line, was);
+        if (was !== null && now !== was) changes++;
+        was = now;
+      }
+      return { changes, last: was };
+    }
+    check('held at the line ±0.5 cm, starting silent: changes at most once', holdAtLine(false).changes <= 1, true);
+    check('held at the line ±0.5 cm, starting silent: ends beeping, no chatter', holdAtLine(false).last, true);
+    check('held at the line ±0.5 cm, starting beeping: never stops', holdAtLine(true).changes, 0);
+    check('held at the line ±0.5 cm, no last answer: changes at most once', holdAtLine(null).changes <= 1, true);
+    check('line at 2 cm can be set', Core.canSetThreshold(2), true);
+    check('line at 1.9 cm cannot be set', Core.canSetThreshold(1.9), false);
+    check('line past the range cannot be set', Core.canSetThreshold(30.1), false);
+    check('no reading -> line cannot be set', Core.canSetThreshold(null), false);
+    const cross = Core.makeCrossingCounter();
+    for (const b of [false, false, true, true, null, true, false, true, false, false]) cross.push(b);
+    check('in, out, in, out -> 2 inward crossings', cross.inward, 2);
+    check('in, out, in, out -> 2 outward crossings', cross.outward, 2);
+    const lostCross = Core.makeCrossingCounter();
+    for (const b of [true, null, false, null, true]) lostCross.push(b);
+    check('a lost card between answers is not a crossing', lostCross.inward + lostCross.outward, 0);
+    const setCross = Core.makeCrossingCounter();
+    setCross.reset(false);   // the line was just set where the car stands
+    for (const b of [true, false, true, false]) setCross.push(b);
+    check('line just set, first frame already inside: that counts as crossing in', setCross.inward, 2);
+
     // ---- Log schema (log.js, session.js) ----
     function heading(text) {
       const h = document.createElement('h2');
@@ -140,9 +181,11 @@
       'coneExits', 'outsideSeconds',
     ];
     const NEW_COLUMNS = ['pairCode', 'phoneId', 'phoneModel', 'sessionId', 'event', 'recordId'];
+    const PARKING_COLUMNS = ['thresholdCm', 'crossings', 'beepSeconds'];
     check('old columns come first, unchanged and in order', Log.COLUMNS.slice(0, 14).join(','), OLD_COLUMNS.join(','));
-    check('new columns are added at the end', Log.COLUMNS.slice(14).join(','), NEW_COLUMNS.join(','));
-    check('20 columns in all', Log.COLUMNS.length, 20);
+    check('logging columns come next, unchanged', Log.COLUMNS.slice(14, 20).join(','), NEW_COLUMNS.join(','));
+    check('Parking columns are added at the end', Log.COLUMNS.slice(20).join(','), PARKING_COLUMNS.join(','));
+    check('23 columns in all', Log.COLUMNS.length, 23);
 
     // A pretend phone storage, so the checks never touch the real log.
     function memoryStorage() {
@@ -151,7 +194,7 @@
     }
     // The same test the Firestore rules make (docs/firebase-setup.md).
     function validRow(r) {
-      return Log.COLUMNS.every((c) => c in r || OLD_COLUMNS.includes(c))
+      return Log.COLUMNS.every((c) => c in r || OLD_COLUMNS.includes(c) || PARKING_COLUMNS.includes(c))
         && Log.EVENTS.includes(r.event)
         && /^(P(0[1-9]|1[0-5]))?$/.test(r.pairCode)
         && ['', 'HP1', 'HP2', 'own'].includes(r.phoneId)
@@ -165,9 +208,14 @@
     check('no pair code -> phoneId is empty', r0.phoneId, '');
     check('a row without a pair code is valid', validRow(r0), true);
     check('a left row before the prediction is valid', validRow(noPair.row('left', { step: 'blind', prediction: null })), true);
-    check('Firestore gets all 20 fields', Object.keys(Log.toFirestore(r0).fields).length, 20);
+    check('Firestore gets all 23 fields', Object.keys(Log.toFirestore(r0).fields).length, 23);
     check('Firestore: empty pair code is an empty string', Log.toFirestore(r0).fields.pairCode.stringValue, '');
     check('Firestore: missing Blind spot fields are null', Log.toFirestore(r0).fields.coneExits.nullValue, null);
+    check('Firestore: missing Parking fields are null', Log.toFirestore(r0).fields.thresholdCm.nullValue, null);
+    const rk = noPair.row('done', { step: 'parking', thresholdCm: 12.3, crossings: 2, beepSeconds: 4.5 });
+    check('a Parking row is valid', validRow(rk), true);
+    check('Firestore: thresholdCm is a number', Log.toFirestore(rk).fields.thresholdCm.doubleValue, 12.3);
+    check('Firestore: crossings is a whole number', Log.toFirestore(rk).fields.crossings.integerValue, '2');
     check('rows of one page load share a sessionId', r0.sessionId === r1.sessionId, true);
     check('each row has its own recordId', r0.recordId !== r1.recordId, true);
     check('an unknown event is not valid', validRow({ ...r0, event: 'quit' }), false);

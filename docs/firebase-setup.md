@@ -49,7 +49,8 @@ service cloud.firestore {
       let cols = ['savedAt', 'step', 'mode', 'lang', 'prediction', 'predictionCorrect',
                   'predictionSeconds', 'stepSeconds', 'fps', 'sensorLost', 'carLost', 'device',
                   'coneExits', 'outsideSeconds',
-                  'pairCode', 'phoneId', 'phoneModel', 'sessionId', 'event', 'recordId'];
+                  'pairCode', 'phoneId', 'phoneModel', 'sessionId', 'event', 'recordId',
+                  'thresholdCm', 'crossings', 'beepSeconds'];
       return d.keys().hasAll(cols) && d.keys().hasOnly(cols)
         && d.recordId == id
         && d.event in ['prediction', 'done', 'left']
@@ -114,7 +115,8 @@ import csv, json, subprocess, sys, urllib.parse, urllib.request
 COLUMNS = ['savedAt', 'step', 'mode', 'lang', 'prediction', 'predictionCorrect',
            'predictionSeconds', 'stepSeconds', 'fps', 'sensorLost', 'carLost', 'device',
            'coneExits', 'outsideSeconds',
-           'pairCode', 'phoneId', 'phoneModel', 'sessionId', 'event', 'recordId']
+           'pairCode', 'phoneId', 'phoneModel', 'sessionId', 'event', 'recordId',
+           'thresholdCm', 'crossings', 'beepSeconds']
 
 project = sys.argv[1]
 token = subprocess.check_output(['gcloud', 'auth', 'print-access-token'], text=True).strip()

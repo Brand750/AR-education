@@ -20,6 +20,7 @@ const Log = (() => {
     'predictionSeconds', 'stepSeconds', 'fps', 'sensorLost', 'carLost', 'device',
     'coneExits', 'outsideSeconds',   // Blind spot step only; empty for other steps
     'pairCode', 'phoneId', 'phoneModel', 'sessionId', 'event', 'recordId',
+    'thresholdCm', 'crossings', 'beepSeconds',   // Parking sensor step only; empty for other steps
   ];
   const EVENTS = ['prediction', 'done', 'left'];
 

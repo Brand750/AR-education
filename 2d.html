@@ -20,6 +20,7 @@
   <script src="log.js"></script>
   <script src="echo.js"></script>
   <script src="blind.js"></script>
+  <script src="parking.js"></script>
   <script>
     // 2D input: a top view of the desk. The car is moved with a finger.
     const canvas = document.getElementById('desk');
@@ -37,7 +38,9 @@
       };
     }
     const CARD = Core.CONFIG.CARD_CM;
-    const TOP = 100, BOTTOM = 110;      // space kept for the numbers and the panel (px)
+    const stepName = new URLSearchParams(location.search).get('step');
+    // Space kept for the numbers and the panel (px). The Parking sensor step also has the controller row.
+    const TOP = 100, BOTTOM = stepName === 'parking' ? 210 : 110;
 
     let W, H, pxPerCm, sensor, car = null, dragging = null;
 
@@ -91,13 +94,15 @@
       const gap = Core.gapFromCentres(c.forward, c.sideways, CARD);
       return {
         sensorSeen: true, carSeen: true, forward: gap.forward, sideways: gap.sideways,
+        buzzerSeen: true,   // Parking sensor step: the buzzer picture is always on the desk
+
         centreForward: c.forward, centreSideways: c.sideways,   // centre to centre; the Blind spot step uses it
       };
     }
 
     // Top-down pictures of the same models the AR page shows (models/src/build_models.py).
     // cm = the width each picture covers on the desk.
-    const PICS = { sensor: { cm: 4.86 }, car: { cm: 6.566 } };
+    const PICS = { sensor: { cm: 4.86 }, car: { cm: 6.566 }, buzzer: { cm: 2.7 } };
     for (const [name, pic] of Object.entries(PICS)) {
       pic.img = new Image();
       pic.img.src = `models/top/${name}.png`;
@@ -177,9 +182,47 @@
       ctx.stroke();
     }
 
+    // Parking sensor step only: the line at `cm` from the sensor card's edge. Every point on it
+    // is the same distance from the sensor, so it is a gentle arc, not a straight line.
+    const LINE_HALF = (30 * Math.PI) / 180;
+    function drawThreshold(cm) {
+      ctx.strokeStyle = '#d23b3b';
+      ctx.lineWidth = 4; ctx.lineCap = 'round';
+      ctx.setLineDash([10, 8]);
+      ctx.beginPath();
+      ctx.arc(sensor.x, sensor.y, (CARD / 2 + cm) * pxPerCm, UP - LINE_HALF, UP + LINE_HALF);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // Parking sensor step only: the buzzer, beside the sensor. It shakes while it beeps.
+    function drawBuzzer(beeping, now) {
+      const pic = PICS.buzzer, s = CARD * 0.62 * pxPerCm;
+      const x = sensor.x - (CARD * 1.1) * pxPerCm, y = sensor.y + (CARD - CARD * 0.62) / 2 * pxPerCm;
+      const shake = beeping ? Math.sin(now / 18) * 2 : 0;
+      ctx.save();
+      ctx.translate(x + shake, y);
+      ctx.rotate(beeping ? Math.sin(now / 23) * 0.06 : 0);
+      ctx.fillStyle = beeping ? '#d23b3b' : '#fff';
+      ctx.strokeStyle = 'rgba(0,0,0,0.25)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.roundRect(-s / 2, -s / 2, s, s, 8);
+      ctx.fill(); ctx.stroke();
+      const w = pic.cm * pxPerCm * 1.3;
+      if (pic.img.complete && pic.img.naturalWidth) ctx.drawImage(pic.img, -w / 2, -w / 2 - s * 0.08, w, w);
+      ctx.fillStyle = beeping ? '#fff' : '#16202e';
+      ctx.font = `600 ${Math.max(10, s * 0.17)}px system-ui, sans-serif`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(Txt.t.buzzer, 0, s * 0.36);
+      ctx.restore();
+    }
+
     function draw(view) {
       ctx.clearRect(0, 0, W, H);
       if (view.cone) drawCone(view.cone);
+      if ('beeping' in view) drawBuzzer(view.beeping, performance.now());
+      if (view.threshold != null) drawThreshold(view.threshold);
       drawCard(sensor, Txt.t.sensor, '#16202e', true, PICS.sensor);
       drawCard(car, Txt.t.car, '#5b6b7f', false, PICS.car);
 
@@ -203,8 +246,9 @@
       ctx.stroke();
     }
 
-    // Echo by default; add ?step=blind for the Blind spot step.
-    const Step = new URLSearchParams(location.search).get('step') === 'blind' ? BlindStep : EchoStep;
+    // Echo by default; add ?step=blind or ?step=parking for the other steps.
+    const STEPS = { blind: BlindStep, parking: ParkingStep };
+    const Step = STEPS[stepName] || EchoStep;
     Session.badge();
     Step.start({ mode: '2d', read, draw });
   </script>
