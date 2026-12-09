@@ -5,6 +5,8 @@
 //   prediction  the prediction question was answered
 //   done        Done was tapped
 //   left        the page closed before Done (what is known so far)
+//   diagnose    Repairs step only: the right cause was chosen (one row per repair);
+//               that step's `done` row is saved when each repair's fix check passes
 // Every row also carries the pair code, phone ID and model (session.js), a
 // sessionId (new each page load) and its own recordId.
 //
@@ -21,8 +23,9 @@ const Log = (() => {
     'coneExits', 'outsideSeconds',   // Blind spot step only; empty for other steps
     'pairCode', 'phoneId', 'phoneModel', 'sessionId', 'event', 'recordId',
     'thresholdCm', 'crossings', 'beepSeconds',   // Parking sensor step only; empty for other steps
+    'repairId', 'diagnosis', 'diagnosisCorrect', 'diagnosisAttempts', 'fixSeconds',   // Repairs step only
   ];
-  const EVENTS = ['prediction', 'done', 'left'];
+  const EVENTS = ['prediction', 'done', 'left', 'diagnose'];
 
   function randomId() {
     if (window.crypto && crypto.randomUUID) return crypto.randomUUID();

@@ -283,5 +283,5 @@ const ParkingStep = (() => {
     requestAnimationFrame(tick);
   }
 
-  return { start };
+  return { start, makeBeeper };   // makeBeeper is also used by repair.js
 })();

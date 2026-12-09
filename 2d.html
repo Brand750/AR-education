@@ -21,6 +21,7 @@
   <script src="echo.js"></script>
   <script src="blind.js"></script>
   <script src="parking.js"></script>
+  <script src="repair.js"></script>
   <script>
     // 2D input: a top view of the desk. The car is moved with a finger.
     const canvas = document.getElementById('desk');
@@ -39,8 +40,8 @@
     }
     const CARD = Core.CONFIG.CARD_CM;
     const stepName = new URLSearchParams(location.search).get('step');
-    // Space kept for the numbers and the panel (px). The Parking sensor step also has the controller row.
-    const TOP = 100, BOTTOM = stepName === 'parking' ? 210 : 110;
+    // Space kept for the numbers and the panel (px). The Parking sensor and Repairs steps also have the controller row.
+    const TOP = 100, BOTTOM = stepName === 'parking' || stepName === 'repair' ? 210 : 110;
 
     let W, H, pxPerCm, sensor, car = null, dragging = null;
 
@@ -222,8 +223,10 @@
       ctx.clearRect(0, 0, W, H);
       if (view.cone) drawCone(view.cone);
       if ('beeping' in view) drawBuzzer(view.beeping, performance.now());
-      if (view.threshold != null) drawThreshold(view.threshold);
+      if (view.threshold != null && !view.lineOnTop) drawThreshold(view.threshold);
       drawCard(sensor, Txt.t.sensor, '#16202e', true, PICS.sensor);
+      // Repairs step: the line can sit on the sensor card's edge (R1), so it is drawn over the card.
+      if (view.threshold != null && view.lineOnTop) drawThreshold(view.threshold);
       drawCard(car, Txt.t.car, '#5b6b7f', false, PICS.car);
 
       if (!view.pulse || view.pulse.leg === 'rest') return;
@@ -246,8 +249,8 @@
       ctx.stroke();
     }
 
-    // Echo by default; add ?step=blind or ?step=parking for the other steps.
-    const STEPS = { blind: BlindStep, parking: ParkingStep };
+    // Echo by default; add ?step=blind, ?step=parking or ?step=repair for the other steps.
+    const STEPS = { blind: BlindStep, parking: ParkingStep, repair: RepairStep };
     const Step = STEPS[stepName] || EchoStep;
     Session.badge();
     Step.start({ mode: '2d', read, draw });

@@ -32,6 +32,12 @@ const Core = (() => {
     BEEP_PERIOD_MS: 300,       // one beep every 300 ms while the car is past the line
     BEEP_MS: 120,              // each beep lasts 120 ms
     BEEP_HZ: 2000,             // beep pitch
+
+    // --- Repairs step ---
+    REPAIR_R1_LINE_CM: 0,      // R1 broken device: the line sits on the sensor's edge, so no car can get closer
+    REPAIR_R2_LINE_CM: 10,     // R2 broken device: a sensible line, but the rule is reversed
+    SYMPTOM_NEAR_CM: 4,        // the student sees the fault once the car has been this close...
+    SYMPTOM_FAR_CM: 16,        // ...and this far (one pass through the range)
   };
 
   // Centre-to-centre position of the two cards -> gap between their edges.
@@ -133,6 +139,57 @@ const Core = (() => {
     };
   }
 
+  // ---- Repairs step: the controller rule as data ----
+  // A rule is { when: 'near' } ("closer than the line -> beep", the working device)
+  // or { when: 'far' } ("further than the line -> beep", the R2 broken device).
+  const RULE_WHEN = ['near', 'far'];
+
+  function isRule(rule) {
+    return !!rule && typeof rule === 'object' && RULE_WHEN.includes(rule.when);
+  }
+
+  // The other rule: near <-> far. It is what the student's tap on the controller box does.
+  function flipRule(rule) {
+    return { when: rule && rule.when === 'near' ? 'far' : 'near' };
+  }
+
+  // Does the controller beep? Same as isBeeping for 'near'. For 'far' it is the mirror:
+  // beeps once the car is further than the line, stops only THRESHOLD_EDGE_CM back inside it.
+  // Anything that is not a rule never beeps.
+  function ruleBeeps(rule, distance, threshold, wasBeeping = null) {
+    if (!isRule(rule)) return false;
+    if (rule.when === 'near') return isBeeping(distance, threshold, wasBeeping);
+    if (distance === null || threshold === null || distance === undefined || threshold === undefined) return false;
+    if (wasBeeping === true) return distance > threshold - CONFIG.THRESHOLD_EDGE_CM;
+    return distance > threshold;
+  }
+
+  // The broken device each repair starts with.
+  function brokenDevice(id) {
+    if (id === 'R1') return { threshold: CONFIG.REPAIR_R1_LINE_CM, rule: { when: 'near' } };
+    if (id === 'R2') return { threshold: CONFIG.REPAIR_R2_LINE_CM, rule: { when: 'far' } };
+    return null;
+  }
+
+  // Has the student seen the fault? The car has been near the sensor and far from it.
+  // minCm, maxCm: the smallest and largest distance read so far (null if none).
+  function sawSymptom(minCm, maxCm) {
+    return minCm !== null && maxCm !== null && minCm !== undefined && maxCm !== undefined &&
+      minCm <= CONFIG.SYMPTOM_NEAR_CM && maxCm >= CONFIG.SYMPTOM_FAR_CM;
+  }
+
+  // Is the repair proven? Only what happened after the fix counts (the caller resets the
+  // crossing counter at the fix), so a beep before it can never pass.
+  //   R1: the student set the line again (a line that can be crossed) and then the car crossed it inward.
+  //   R2: the rule is 'near' and, since the flip, the car has crossed the line inward and outward.
+  // s: { lineSet, threshold, rule, inward, outward }
+  function repairFixed(id, s) {
+    if (!s || !isRule(s.rule) || s.rule.when !== 'near') return false;
+    if (id === 'R1') return s.lineSet === true && canSetThreshold(s.threshold) && s.inward >= 1;
+    if (id === 'R2') return s.inward >= 1 && s.outward >= 1;
+    return false;
+  }
+
   // The slow-motion pulse. phase runs 0..1 through one loop:
   // 0–0.45 going out, 0.45–0.9 coming back, 0.9–1 a short rest.
   const OUT_END = 0.45, BACK_END = 0.9;
@@ -188,5 +245,6 @@ const Core = (() => {
     CONFIG, gapFromCentres, fromTracked, echoMs, measure, bearingDeg, coneOutsideCm, hears,
     cycleMs, advancePulse, pulseAt, makeSmoother, makeHold,
     isBeeping, canSetThreshold, makeCrossingCounter,
+    isRule, flipRule, ruleBeeps, brokenDevice, sawSymptom, repairFixed,
   };
 })();

@@ -49,6 +49,7 @@
   <script src="echo.js"></script>
   <script src="blind.js"></script>
   <script src="parking.js"></script>
+  <script src="repair.js"></script>
   <script>
     // AR input: the car's position comes from the two tracked cards.
     const C = Core.CONFIG;
@@ -154,13 +155,13 @@
       backEl.object3D.visible = !out;
     }
 
-    // Parking sensor step only. The Buzzer card (value 4) is optional: it is added to the scene
-    // only for this step, so the other steps' scenes stay as they were. If it is not seen,
+    // Parking sensor and Repairs steps only. The Buzzer card (value 4) is optional: it is added to the scene
+    // only for these steps, so the other steps' scenes stay as they were. If it is not seen,
     // parking.js shows a small buzzer icon on the screen instead.
     const stepName = new URLSearchParams(location.search).get('step');
     let buzzerEl = null, buzzerModel = null, lineEl = null, lineCm = null;
 
-    if (stepName === 'parking') {
+    if (stepName === 'parking' || stepName === 'repair') {
       buzzerEl = document.createElement('a-marker');
       buzzerEl.setAttribute('id', 'buzzer');
       buzzerEl.setAttribute('type', 'barcode');
@@ -211,10 +212,11 @@
       draw(view);
     }
 
-    // Echo by default; add ?step=blind or ?step=parking for the other steps.
+    // Echo by default; add ?step=blind, ?step=parking or ?step=repair for the other steps.
     Session.badge();
     if (stepName === 'blind') BlindStep.start({ mode: 'ar', read, draw });
     else if (stepName === 'parking') ParkingStep.start({ mode: 'ar', read: readParking, draw: drawParking });
+    else if (stepName === 'repair') RepairStep.start({ mode: 'ar', read: readParking, draw: drawParking });
     else EchoStep.start({ mode: 'ar', read, draw });
   </script>
 </body>

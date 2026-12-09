@@ -28,7 +28,7 @@ Time needed: about 15 minutes. The free Spark plan is enough (its daily limit is
 
 In **Firestore Database → Rules**, replace everything with the rules below and click **Publish**.
 
-What they allow: a browser can **create** a document in `logs`, only with exactly the 20 log fields, with a valid event, pair code and phone ID, and with the document ID equal to its `recordId`. What they forbid: any reading, updating or deleting from the web, and any other collection. You still see everything in the console, because the console uses your Google login, not these rules.
+What they allow: a browser can **create** a document in `logs`, only with exactly the log fields (the columns in `log.js`), with a valid event, pair code and phone ID, and with the document ID equal to its `recordId`. What they forbid: any reading, updating or deleting from the web, and any other collection. You still see everything in the console, because the console uses your Google login, not these rules.
 
 ```
 rules_version = '2';
@@ -50,10 +50,11 @@ service cloud.firestore {
                   'predictionSeconds', 'stepSeconds', 'fps', 'sensorLost', 'carLost', 'device',
                   'coneExits', 'outsideSeconds',
                   'pairCode', 'phoneId', 'phoneModel', 'sessionId', 'event', 'recordId',
-                  'thresholdCm', 'crossings', 'beepSeconds'];
+                  'thresholdCm', 'crossings', 'beepSeconds',
+                  'repairId', 'diagnosis', 'diagnosisCorrect', 'diagnosisAttempts', 'fixSeconds'];
       return d.keys().hasAll(cols) && d.keys().hasOnly(cols)
         && d.recordId == id
-        && d.event in ['prediction', 'done', 'left']
+        && d.event in ['prediction', 'done', 'left', 'diagnose']
         && d.savedAt is string && d.savedAt.size() <= 40
         && d.step is string && d.step.size() <= 20
         && d.mode in ['ar', '2d']
@@ -116,7 +117,8 @@ COLUMNS = ['savedAt', 'step', 'mode', 'lang', 'prediction', 'predictionCorrect',
            'predictionSeconds', 'stepSeconds', 'fps', 'sensorLost', 'carLost', 'device',
            'coneExits', 'outsideSeconds',
            'pairCode', 'phoneId', 'phoneModel', 'sessionId', 'event', 'recordId',
-           'thresholdCm', 'crossings', 'beepSeconds']
+           'thresholdCm', 'crossings', 'beepSeconds',
+           'repairId', 'diagnosis', 'diagnosisCorrect', 'diagnosisAttempts', 'fixSeconds']
 
 project = sys.argv[1]
 token = subprocess.check_output(['gcloud', 'auth', 'print-access-token'], text=True).strip()

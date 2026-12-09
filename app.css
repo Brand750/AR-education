@@ -165,3 +165,11 @@ button {
 .parking button.quiet { background: rgba(255, 255, 255, 0.94); color: var(--ink); font-size: 14px; padding: 10px; white-space: nowrap; }
 .parking button[hidden] { display: none; }
 .parking button:disabled { opacity: 0.4; cursor: default; }
+
+/* Repairs step (repair.js): it also uses the Parking sensor styles above. */
+.card .note { margin: 0; font-size: 15px; opacity: 0.7; }
+.card .options { display: flex; flex-direction: column; gap: 10px; }
+.card .option:disabled { opacity: 0.4; cursor: default; }
+.card .hint { margin: 4px 0 0; font-size: 16px; line-height: 1.35; color: var(--accent); }
+.card .hint[hidden] { display: none; }
+.controller.tappable { border-color: var(--accent); cursor: pointer; }
