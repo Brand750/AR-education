@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>core.js checks</title>
+  <title>Checks</title>
   <style>
     body { font: 15px/1.5 ui-monospace, Menlo, monospace; margin: 16px; }
     .pass { color: #13803c; } .fail { color: #c22a2a; font-weight: 700; }
@@ -14,6 +14,8 @@
   <div id="out"></div>
 
   <script src="core.js"></script>
+  <script src="session.js"></script>
+  <script src="log.js"></script>
   <script>
     // Typed values in, expected numbers out. Open this page to run the checks.
     const out = document.getElementById('out');
@@ -38,26 +40,51 @@
     check('30 cm is in range', Core.measure(30, 0).inRange, true);
     check('31 cm is out of range', Core.measure(31, 0).inRange, false);
 
-    // The cone (Blind spot step): 15 degrees each side, sticky by 1 degree at the edge
+    // The cone (Blind spot step): 15 degrees each side of straight ahead
     check('straight ahead -> bearing 0', Core.bearingDeg(10, 0), 0);
     check('to the right -> bearing 90', Core.bearingDeg(0, 10), 90);
     check('to the left -> bearing -90', Core.bearingDeg(0, -10), -90);
     check('behind the sensor -> bearing 180', Core.bearingDeg(-10, 0), 180);
     check('10 ahead, 2 sideways -> 11.3 degrees', Core.bearingDeg(10, 2), 11.31, 0.01);
     check('measure gives the same angle', Core.measure(10, 2).angleDeg, Core.bearingDeg(10, 2));
-    check('ahead and near -> heard', Core.hears(10, 0).heard, true);
-    check('15 degrees is inside the cone', Core.hears(10, 15).inCone, true);
-    check('16 degrees is outside the cone', Core.hears(10, 16).inCone, false);
-    check('the left side counts the same', Core.hears(10, -16).inCone, false);
-    check('near but outside the cone -> not heard', Core.hears(5, 40).heard, false);
-    check('outside the cone but still in range', Core.hears(5, 40).inRange, true);
-    check('inside the cone but too far -> not heard', Core.hears(31, 0).heard, false);
-    check('too far but still inside the cone', Core.hears(31, 0).inCone, true);
-    check('behind the sensor -> not heard', Core.hears(10, 180).heard, false);
-    check('was inside: 15.9 degrees stays inside', Core.hears(10, 15.9, true).inCone, true);
-    check('was inside: 16.1 degrees leaves', Core.hears(10, 16.1, true).inCone, false);
-    check('was outside: 14.1 degrees stays outside', Core.hears(10, 14.1, false).inCone, false);
-    check('was outside: 13.9 degrees enters', Core.hears(10, 13.9, false).inCone, true);
+    // The cone test uses the car card's footprint: heard if any part of the card is in the cone.
+    // at(deg, gap): the car card's centre, deg off straight ahead, gap cm between the card edges.
+    const CARD_CM = Core.CONFIG.CARD_CM;
+    function at(deg, gap) {
+      const r = gap + CARD_CM, a = (deg * Math.PI) / 180;
+      return { cm: gap, f: r * Math.cos(a), s: r * Math.sin(a) };
+    }
+    // edge(out): a car 15 cm ahead whose nearest side is `out` cm outside the cone's edge (minus = inside).
+    function edge(out, side = 1) {
+      const h = (Core.CONFIG.CONE_HALF_DEG * Math.PI) / 180, f = 15;
+      return { cm: 10, f, s: side * (CARD_CM / 2 + (out + f * Math.sin(h)) / Math.cos(h)) };
+    }
+    const hearsAt = (p, was = null) => Core.hears(p.cm, p.f, p.s, was);
+
+    check('ahead and near -> heard', hearsAt(at(0, 10)).heard, true);
+    check('centre 15 degrees off is inside the cone', hearsAt(at(15, 10)).inCone, true);
+    check('centre 16 degrees off at 10 cm: the card overlaps, inside', hearsAt(at(16, 10)).inCone, true);
+    check('centre 45 degrees off at 10 cm: clearly outside', hearsAt(at(45, 10)).inCone, false);
+    check('the left side counts the same', hearsAt(at(-45, 10)).inCone, false);
+    check('near but outside the cone -> not heard', hearsAt(at(40, 5)).heard, false);
+    check('outside the cone but still in range', hearsAt(at(40, 5)).inRange, true);
+    check('inside the cone but too far -> not heard', hearsAt(at(0, 31)).heard, false);
+    check('too far but still inside the cone', hearsAt(at(0, 31)).inCone, true);
+    check('behind the sensor -> not heard', hearsAt(at(180, 10)).heard, false);
+    check('edge helper puts the card 0.5 cm out', Core.coneOutsideCm(edge(0.5).f, edge(0.5).s), 0.5);
+    check('card just touching the edge -> inside', hearsAt(edge(0)).inCone, true);
+    check('card 0.1 cm past the edge -> outside', hearsAt(edge(0.1)).inCone, false);
+    check('was inside: 0.9 cm past the edge stays inside', hearsAt(edge(0.9), true).inCone, true);
+    check('was inside: 1.1 cm past the edge leaves', hearsAt(edge(1.1), true).inCone, false);
+    check('was outside: 0.9 cm into the cone stays outside', hearsAt(edge(-0.9), false).inCone, false);
+    check('was outside: 1.1 cm into the cone enters', hearsAt(edge(-1.1), false).inCone, true);
+    function jitter(start) {
+      let was = start;
+      for (const out of [0.5, -0.5, 0.4, -0.3, 0.5, -0.5, 0.2, -0.5]) was = hearsAt(edge(out, -1), was).inCone;
+      return was;
+    }
+    check('jitter of 0.5 cm at the edge: inside stays inside', jitter(true), true);
+    check('jitter of 0.5 cm at the edge: outside stays outside', jitter(false), false);
     check('a miss runs a full-range pulse loop', Core.cycleMs(Core.CONFIG.RANGE_CM), (1.7493 * 2000) / 0.9, 1);
 
     // Centre distance -> gap between card edges
@@ -99,9 +126,224 @@
     check('seen again -> live', hold.update(true, 9, 900).state, 'live');
     check('never seen -> lost', Core.makeHold(600).update(false, null, 0).state, 'lost');
 
-    const s = document.getElementById('summary');
-    s.textContent = failed ? `${failed} of ${total} checks failed` : `All ${total} checks passed`;
-    s.className = failed ? 'fail' : 'pass';
+    // Parking sensor: "closer than the line -> beep", with a 1 cm edge so it does not chatter
+    check('no line yet -> silent', Core.isBeeping(5, null), false);
+    check('no reading -> silent', Core.isBeeping(null, 10), false);
+    check('closer than the line -> beeps', Core.isBeeping(9, 10), true);
+    check('further than the line -> silent', Core.isBeeping(11, 10), false);
+    check('exactly on the line -> silent', Core.isBeeping(10, 10), false);
+    check('was silent: 0.1 cm inside the line starts the beep', Core.isBeeping(9.9, 10, false), true);
+    check('was beeping: 0.9 cm back past the line keeps beeping', Core.isBeeping(10.9, 10, true), true);
+    check('was beeping: 1 cm back past the line stops', Core.isBeeping(11, 10, true), false);
+    check('was beeping: far away stops', Core.isBeeping(25, 10, true), false);
+    check('was beeping, then no reading -> silent', Core.isBeeping(null, 10, true), false);
+    // The car held at the line, wobbling by up to 0.5 cm: at most one change, never back and forth.
+    function holdAtLine(start, line = 10) {
+      let was = start, changes = 0;
+      for (const d of [10.5, 9.5, 10.4, 9.6, 10.5, 9.7, 10.2, 9.5, 10.5, 10.0, 9.5, 10.5]) {
+        const now = Core.isBeeping(d, line, was);
+        if (was !== null && now !== was) changes++;
+        was = now;
+      }
+      return { changes, last: was };
+    }
+    check('held at the line ±0.5 cm, starting silent: changes at most once', holdAtLine(false).changes <= 1, true);
+    check('held at the line ±0.5 cm, starting silent: ends beeping, no chatter', holdAtLine(false).last, true);
+    check('held at the line ±0.5 cm, starting beeping: never stops', holdAtLine(true).changes, 0);
+    check('held at the line ±0.5 cm, no last answer: changes at most once', holdAtLine(null).changes <= 1, true);
+    check('line at 2 cm can be set', Core.canSetThreshold(2), true);
+    check('line at 1.9 cm cannot be set', Core.canSetThreshold(1.9), false);
+    check('line past the range cannot be set', Core.canSetThreshold(30.1), false);
+    check('no reading -> line cannot be set', Core.canSetThreshold(null), false);
+    const cross = Core.makeCrossingCounter();
+    for (const b of [false, false, true, true, null, true, false, true, false, false]) cross.push(b);
+    check('in, out, in, out -> 2 inward crossings', cross.inward, 2);
+    check('in, out, in, out -> 2 outward crossings', cross.outward, 2);
+    const lostCross = Core.makeCrossingCounter();
+    for (const b of [true, null, false, null, true]) lostCross.push(b);
+    check('a lost card between answers is not a crossing', lostCross.inward + lostCross.outward, 0);
+    const setCross = Core.makeCrossingCounter();
+    setCross.reset(false);   // the line was just set where the car stands
+    for (const b of [true, false, true, false]) setCross.push(b);
+    check('line just set, first frame already inside: that counts as crossing in', setCross.inward, 2);
+
+    // Repairs step: the controller rule as data, the broken devices, and the fix checks
+    check('near is a rule', Core.isRule({ when: 'near' }), true);
+    check('far is a rule', Core.isRule({ when: 'far' }), true);
+    check('anything else is not a rule', Core.isRule({ when: 'sideways' }), false);
+    check('no rule is not a rule', Core.isRule(null), false);
+    check('flip near -> far', Core.flipRule({ when: 'near' }).when, 'far');
+    check('flip far -> near', Core.flipRule({ when: 'far' }).when, 'near');
+    check('flip makes a new rule (the old one is not changed)', (() => { const r = { when: 'far' }; Core.flipRule(r); return r.when; })(), 'far');
+    const NEAR = { when: 'near' }, FAR = { when: 'far' };
+    check('near rule = the Parking rule: closer beeps', Core.ruleBeeps(NEAR, 9, 10), true);
+    check('near rule = the Parking rule: further is silent', Core.ruleBeeps(NEAR, 11, 10), false);
+    check('near rule keeps the Parking edge', Core.ruleBeeps(NEAR, 10.9, 10, true), Core.isBeeping(10.9, 10, true));
+    check('far rule: further than the line beeps', Core.ruleBeeps(FAR, 11, 10), true);
+    check('far rule: closer than the line is silent', Core.ruleBeeps(FAR, 9, 10), false);
+    check('far rule: exactly on the line is silent', Core.ruleBeeps(FAR, 10, 10), false);
+    check('far rule, was beeping: 0.9 cm inside keeps beeping', Core.ruleBeeps(FAR, 9.1, 10, true), true);
+    check('far rule, was beeping: 1 cm inside stops', Core.ruleBeeps(FAR, 9, 10, true), false);
+    check('far rule: no reading -> silent', Core.ruleBeeps(FAR, null, 10), false);
+    check('not a rule -> never beeps', Core.ruleBeeps({ when: 'x' }, 5, 10), false);
+    const dev1 = Core.brokenDevice('R1'), dev2 = Core.brokenDevice('R2');
+    check('R1 broken: the rule is right (near)', dev1.rule.when, 'near');
+    check('R2 broken: the rule is reversed (far)', dev2.rule.when, 'far');
+    check('R2 broken: line at 10 cm', dev2.threshold, 10);
+    // R1: silent however close the car gets, from 30 cm down to touching the sensor.
+    let r1Beeps = 0, was = null;
+    for (let d = 30; d >= 0; d -= 0.25) { was = Core.ruleBeeps(dev1.rule, d, dev1.threshold, was); if (was) r1Beeps++; }
+    check('R1 broken: never beeps, even with the cards touching', r1Beeps, 0);
+    check('R1 broken: its line could not be set by a student', Core.canSetThreshold(dev1.threshold), false);
+    // R2: beeps everywhere past the line, silent only close in.
+    check('R2 broken: beeps at 25 cm', Core.ruleBeeps(dev2.rule, 25, dev2.threshold), true);
+    check('R2 broken: silent at 3 cm', Core.ruleBeeps(dev2.rule, 3, dev2.threshold), false);
+    check('R2 flipped: beeps at 3 cm', Core.ruleBeeps(Core.flipRule(dev2.rule), 3, dev2.threshold), true);
+    check('R2 flipped: silent at 25 cm', Core.ruleBeeps(Core.flipRule(dev2.rule), 25, dev2.threshold), false);
+    check('symptom: near and far seen', Core.sawSymptom(3, 20), true);
+    check('symptom: only near seen', Core.sawSymptom(3, 12), false);
+    check('symptom: only far seen', Core.sawSymptom(8, 25), false);
+    check('symptom: nothing seen', Core.sawSymptom(null, null), false);
+    // The fix checks cannot pass by luck.
+    const fix1 = { lineSet: true, threshold: 8, rule: NEAR, inward: 1, outward: 0 };
+    check('R1 fixed: line set again, then one beep', Core.repairFixed('R1', fix1), true);
+    check('R1 not fixed: a beep without setting the line again', Core.repairFixed('R1', { ...fix1, lineSet: false }), false);
+    check('R1 not fixed: line set again, no beep yet', Core.repairFixed('R1', { ...fix1, inward: 0 }), false);
+    check('R1 not fixed: still the broken line', Core.repairFixed('R1', { ...fix1, threshold: dev1.threshold }), false);
+    const fix2 = { lineSet: false, threshold: 10, rule: NEAR, inward: 1, outward: 1 };
+    check('R2 fixed: rule flipped, car in and out', Core.repairFixed('R2', fix2), true);
+    check('R2 not fixed: rule still far, even with crossings', Core.repairFixed('R2', { ...fix2, rule: FAR }), false);
+    check('R2 not fixed: flipped, only in', Core.repairFixed('R2', { ...fix2, outward: 0 }), false);
+    check('R2 not fixed: flipped, only out', Core.repairFixed('R2', { ...fix2, inward: 0 }), false);
+    check('unknown repair is never fixed', Core.repairFixed('R3', fix2), false);
+
+    // ---- Log schema (log.js, session.js) ----
+    function heading(text) {
+      const h = document.createElement('h2');
+      h.textContent = text;
+      out.appendChild(h);
+    }
+    heading('Log schema and upload queue');
+
+    const OLD_COLUMNS = [
+      'savedAt', 'step', 'mode', 'lang', 'prediction', 'predictionCorrect',
+      'predictionSeconds', 'stepSeconds', 'fps', 'sensorLost', 'carLost', 'device',
+      'coneExits', 'outsideSeconds',
+    ];
+    const NEW_COLUMNS = ['pairCode', 'phoneId', 'phoneModel', 'sessionId', 'event', 'recordId'];
+    const PARKING_COLUMNS = ['thresholdCm', 'crossings', 'beepSeconds'];
+    const REPAIR_COLUMNS = ['repairId', 'diagnosis', 'diagnosisCorrect', 'diagnosisAttempts', 'fixSeconds'];
+    check('old columns come first, unchanged and in order', Log.COLUMNS.slice(0, 14).join(','), OLD_COLUMNS.join(','));
+    check('logging columns come next, unchanged', Log.COLUMNS.slice(14, 20).join(','), NEW_COLUMNS.join(','));
+    check('Parking columns come next, unchanged', Log.COLUMNS.slice(20, 23).join(','), PARKING_COLUMNS.join(','));
+    check('Repairs columns are added at the end', Log.COLUMNS.slice(23).join(','), REPAIR_COLUMNS.join(','));
+    check('28 columns in all', Log.COLUMNS.length, 28);
+    check('events: the K2 three first, then diagnose', Log.EVENTS.join(','), 'prediction,done,left,diagnose');
+
+    // A pretend phone storage, so the checks never touch the real log.
+    function memoryStorage() {
+      const m = {};
+      return { getItem: (k) => (k in m ? m[k] : null), setItem: (k, v) => { m[k] = String(v); }, removeItem: (k) => { delete m[k]; } };
+    }
+    // The same test the Firestore rules make (docs/firebase-setup.md).
+    function validRow(r) {
+      return Log.COLUMNS.every((c) => c in r || OLD_COLUMNS.includes(c) || PARKING_COLUMNS.includes(c) || REPAIR_COLUMNS.includes(c))
+        && Log.EVENTS.includes(r.event)
+        && /^(P(0[1-9]|1[0-5]))?$/.test(r.pairCode)
+        && ['', 'HP1', 'HP2', 'own'].includes(r.phoneId)
+        && typeof r.recordId === 'string' && r.recordId.length > 0;
+    }
+
+    const noPair = Log.create({ storage: memoryStorage(), session: {}, send: null });
+    const r0 = noPair.row('prediction', { step: 'echo', mode: '2d', lang: 'id', prediction: 'later' });
+    const r1 = noPair.row('done', { step: 'echo', mode: '2d', lang: 'id', prediction: 'later' });
+    check('no pair code -> pairCode is empty', r0.pairCode, '');
+    check('no pair code -> phoneId is empty', r0.phoneId, '');
+    check('a row without a pair code is valid', validRow(r0), true);
+    check('a left row before the prediction is valid', validRow(noPair.row('left', { step: 'blind', prediction: null })), true);
+    check('Firestore gets all 28 fields', Object.keys(Log.toFirestore(r0).fields).length, 28);
+    check('Firestore: empty pair code is an empty string', Log.toFirestore(r0).fields.pairCode.stringValue, '');
+    check('Firestore: missing Blind spot fields are null', Log.toFirestore(r0).fields.coneExits.nullValue, null);
+    check('Firestore: missing Parking fields are null', Log.toFirestore(r0).fields.thresholdCm.nullValue, null);
+    const rk = noPair.row('done', { step: 'parking', thresholdCm: 12.3, crossings: 2, beepSeconds: 4.5 });
+    check('a Parking row is valid', validRow(rk), true);
+    check('Firestore: thresholdCm is a number', Log.toFirestore(rk).fields.thresholdCm.doubleValue, 12.3);
+    check('Firestore: crossings is a whole number', Log.toFirestore(rk).fields.crossings.integerValue, '2');
+    const rr = noPair.row('diagnose', { step: 'repair', repairId: 'R2', diagnosis: 'line', diagnosisCorrect: false, diagnosisAttempts: 2, fixSeconds: null });
+    check('a Repairs diagnose row is valid', validRow(rr), true);
+    check('Firestore: diagnosisAttempts is a whole number', Log.toFirestore(rr).fields.diagnosisAttempts.integerValue, '2');
+    check('Firestore: diagnosisCorrect is true/false', Log.toFirestore(rr).fields.diagnosisCorrect.booleanValue, false);
+    check('Firestore: missing Repairs fields are null', Log.toFirestore(r0).fields.repairId.nullValue, null);
+    check('rows of one page load share a sessionId', r0.sessionId === r1.sessionId, true);
+    check('each row has its own recordId', r0.recordId !== r1.recordId, true);
+    check('an unknown event is not valid', validRow({ ...r0, event: 'quit' }), false);
+    check('pair code P16 is not valid', validRow({ ...r0, pairCode: 'P16' }), false);
+
+    const withPair = Log.create({ storage: memoryStorage(), session: { pairCode: 'P07', phoneId: 'HP2', phoneModel: 'Redmi Note 12' }, send: null });
+    const rp = withPair.row('done', { step: 'blind' });
+    check('pair code is copied into the row', rp.pairCode, 'P07');
+    check('phone model is copied into the row', rp.phoneModel, 'Redmi Note 12');
+    check('the step fields stay in the row', rp.step, 'blind');
+
+    check('setup: P01 is a pair code', Session.cleanPair('P01'), 'P01');
+    check('setup: p15 is read as P15', Session.cleanPair(' p15 '), 'P15');
+    check('setup: P00 is not a pair code', Session.cleanPair('P00'), null);
+    check('setup: P16 is not a pair code', Session.cleanPair('P16'), null);
+    check('setup: hp1 is read as HP1', Session.cleanPhone('hp1'), 'HP1');
+    check('setup: HP3 is not a phone', Session.cleanPhone('HP3'), null);
+
+    // CSV: header in column order; a row saved before the new columns still exports.
+    const csvLog = Log.create({ storage: memoryStorage(), session: {}, send: null, uploadOnSave: false });
+    csvLog.save({ savedAt: '2026-11-20T10:00:00Z', step: 'echo', mode: '2d', prediction: 'later' });
+    const csv = csvLog.toCsv().split('\n');
+    check('CSV header is the columns in order', csv[0], Log.COLUMNS.join(','));
+    check('an old row exports with empty new cells', csv[1].endsWith(',"","","","","",""'), true);
+    check('an old row (no recordId) is not queued', csvLog.counts().local, 1);
+    check('not configured -> upload says so', csvLog.configured, false);
+
+    // The queue: offline -> refused -> accepted. Nothing is lost on the way.
+    (async () => {
+      let answer = 'offline';
+      const sent = [];
+      const fakeSend = (row) => {
+        sent.push(row.recordId);
+        if (answer === 'offline') return Promise.reject(new TypeError('Failed to fetch'));
+        return Promise.resolve({ ok: answer === 200 || answer === 409, status: answer });
+      };
+      const q = Log.create({ storage: memoryStorage(), session: { pairCode: 'P01' }, send: fakeSend, uploadOnSave: false });
+      q.save(q.row('prediction', { step: 'echo' }));
+      q.save(q.row('done', { step: 'echo' }));
+      check('two saved rows wait in the queue', q.counts().waiting, 2);
+
+      let res = await q.upload();
+      check('offline: upload stops at the first row', res.offline && sent.length === 1, true);
+      check('offline: both rows still wait', q.counts().waiting, 2);
+
+      answer = 503;
+      res = await q.upload();
+      check('server error: rows are counted as refused', res.failed, 2);
+      check('server error: both rows still wait', q.counts().waiting, 2);
+
+      answer = 200;
+      res = await q.upload();
+      check('retry: both rows are uploaded', res.sent, 2);
+      check('retry: nothing waits any more', q.counts().waiting, 0);
+      check('uploaded rows get uploadedAt', !!q.all()[0].uploadedAt, true);
+      check('uploaded rows stay on the phone', q.counts().saved, 2);
+
+      const before = sent.length;
+      await q.upload();
+      check('an empty queue sends nothing', sent.length, before);
+
+      q.save(q.row('left', { step: 'echo' }));
+      answer = 409;
+      res = await q.upload();
+      check('409 (already uploaded) counts as uploaded', q.counts().waiting === 0 && res.sent === 1, true);
+
+      const s = document.getElementById('summary');
+      s.textContent = failed ? `${failed} of ${total} checks failed` : `All ${total} checks passed`;
+      s.className = failed ? 'fail' : 'pass';
+    })();
   </script>
 </body>
 </html>

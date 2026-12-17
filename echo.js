@@ -6,7 +6,7 @@
 
 const EchoStep = (() => {
   function start({ mode, read, draw }) {
-    const t = Text.t;
+    const t = Txt.t;
     const CORRECT = 'later';
 
     const ui = document.createElement('div');
@@ -37,7 +37,9 @@ const EchoStep = (() => {
     const elMs = $('n-ms'), elCm = $('n-cm'), elText = $('instruction'), elDone = $('done');
 
     let state = 'predict'; // predict -> intro -> explore -> done
-    const startedAt = performance.now();
+    // The clock starts when the student can act: the first frame where both cards are seen
+    // (in 2D that is the first frame), or the prediction tap if that comes first.
+    let startedAt = null;
     let prediction = null, predictionSeconds = null;
 
     const smoother = Core.makeSmoother();
@@ -47,35 +49,45 @@ const EchoStep = (() => {
     const lost = { sensor: 0, car: 0 };
     let wasSeen = { sensor: false, car: false };
     let lastTick = null, lastNumbers = 0, lastText = '';
+    let minCm = Infinity, maxCm = -Infinity;     // distances seen while exploring; "Selesai" waits for real movement
 
     ui.querySelectorAll('.option').forEach((btn) => {
       btn.addEventListener('click', () => {
         prediction = btn.dataset.answer;
+        if (startedAt === null) startedAt = performance.now();
         predictionSeconds = (performance.now() - startedAt) / 1000;
         $('predict').hidden = true;
         state = 'intro';
+        Log.save(Log.row('prediction', snapshot()));
       });
     });
 
     elDone.addEventListener('click', () => {
       state = 'done';
-      Log.save({
-        savedAt: new Date().toISOString(),
+      Log.save(Log.row('done', snapshot()));
+      elDone.hidden = true;
+      $('finish').hidden = false;
+    });
+
+    // Closed before Done: save what is known so far.
+    Log.onLeave(() => (state === 'done' ? null : Log.row('left', snapshot())));
+
+    // The step's log fields, as they are now. Used for every event.
+    function snapshot() {
+      return {
         step: 'echo',
         mode,
-        lang: Text.lang,
+        lang: Txt.lang,
         prediction,
-        predictionCorrect: prediction === CORRECT,
-        predictionSeconds: round(predictionSeconds, 1),
-        stepSeconds: round((performance.now() - startedAt) / 1000, 1),
+        predictionCorrect: prediction === null ? null : prediction === CORRECT,
+        predictionSeconds: predictionSeconds === null ? null : round(predictionSeconds, 1),
+        stepSeconds: startedAt === null ? null : round((performance.now() - startedAt) / 1000, 1),
         fps: activeMs > 0 ? round((frames * 1000) / activeMs, 1) : null,
         sensorLost: lost.sensor,
         carLost: lost.car,
         device: navigator.userAgent,
-      });
-      elDone.hidden = true;
-      $('finish').hidden = false;
-    });
+      };
+    }
 
     function round(v, digits) {
       const k = 10 ** digits;
@@ -90,6 +102,10 @@ const EchoStep = (() => {
       requestAnimationFrame(tick);
       const dt = lastTick === null ? 0 : Math.min(now - lastTick, 100);
       lastTick = now;
+      if (startedAt === null && state === 'predict') {
+        const r = read();
+        if (r.sensorSeen && r.carSeen) startedAt = now;
+      }
       if (state === 'predict' || state === 'done') { draw({ pulse: null }); return; }
 
       const raw = read();
@@ -118,9 +134,16 @@ const EchoStep = (() => {
         phase = Core.advancePulse(phase, dt, m.cm, state === 'intro');
         if (phase >= 1) {
           phase -= 1;
-          if (state === 'intro') { state = 'explore'; elDone.hidden = false; }
+          if (state === 'intro') state = 'explore';
         }
         pulse = Core.pulseAt(phase);
+      }
+
+      // "Selesai" appears only once the car has really been moved closer and further.
+      if (state === 'explore' && reading) {
+        minCm = Math.min(minCm, m.cm);
+        maxCm = Math.max(maxCm, m.cm);
+        if (elDone.hidden && maxCm - minCm >= Core.CONFIG.DONE_ECHO_SPAN_CM) elDone.hidden = false;
       }
 
       // One instruction at a time.

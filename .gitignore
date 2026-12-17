@@ -3,3 +3,7 @@
 
 # macOS
 .DS_Store
+
+# Blender backup and autosave files
+*.blend1
+*.blend@

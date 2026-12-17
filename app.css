@@ -6,6 +6,7 @@
   --out: #1f6fd0;   /* pulse going out */
   --back: #e2622b;  /* pulse coming back */
   --accent: #1f6fd0;
+  --stop: #d23b3b;  /* threshold line and the controller firing (Parking sensor step) */
 }
 
 * { box-sizing: border-box; }
@@ -103,3 +104,72 @@ button {
   color: var(--ink);
   text-align: left;
 }
+
+/* Pair code (session.js): very small, bottom right, under the panel. */
+.pair-badge {
+  position: fixed;
+  right: 12px;
+  bottom: max(0px, calc(env(safe-area-inset-bottom) - 14px));
+  z-index: 11;
+  pointer-events: none;
+  font-size: 9px;
+  line-height: 10px;
+  letter-spacing: 0.04em;
+  color: var(--ink);
+  opacity: 0.45;
+}
+
+/* Parking sensor step (parking.js): the controller box and buzzer icon above the panel. */
+.parking .bottom { display: flex; flex-direction: column; gap: 8px; }
+.parking .bottom .panel { margin-top: 0; }
+
+.controller-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 10px;
+  pointer-events: auto;
+}
+.controller-row[hidden] { display: none; }
+
+.controller {
+  flex: 1;
+  background: rgba(255, 255, 255, 0.94);
+  border: 2px solid transparent;
+  border-radius: 12px;
+  padding: 6px 12px;
+  display: flex;
+  flex-direction: column;
+  transition: background-color 0.12s, border-color 0.12s, color 0.12s;
+}
+.controller .label { font-size: 13px; opacity: 0.7; }
+.controller .rule { font-size: 15px; font-weight: 600; }
+.controller.on { background: var(--stop); border-color: var(--stop); color: #fff; }
+.controller.on .label { opacity: 0.85; }
+
+.buzzer-icon {
+  width: 44px;
+  height: 44px;
+  padding: 4px;
+  background: rgba(255, 255, 255, 0.94);
+  border-radius: 12px;
+}
+.buzzer-icon[hidden] { display: none; }
+.buzzer-icon.shake { animation: buzz 0.12s linear infinite; }
+@keyframes buzz {
+  0%, 100% { transform: translate(0, 0) rotate(0); }
+  25% { transform: translate(-1.5px, 0.5px) rotate(-4deg); }
+  75% { transform: translate(1.5px, -0.5px) rotate(4deg); }
+}
+
+.parking button.quiet { background: rgba(255, 255, 255, 0.94); color: var(--ink); font-size: 14px; padding: 10px; white-space: nowrap; }
+.parking button[hidden] { display: none; }
+.parking button:disabled { opacity: 0.4; cursor: default; }
+
+/* Repairs step (repair.js): it also uses the Parking sensor styles above. */
+.card .note { margin: 0; font-size: 15px; opacity: 0.7; }
+.card .options { display: flex; flex-direction: column; gap: 10px; }
+.card .option:disabled { opacity: 0.4; cursor: default; }
+.card .hint { margin: 4px 0 0; font-size: 16px; line-height: 1.35; color: var(--accent); }
+.card .hint[hidden] { display: none; }
+.controller.tappable { border-color: var(--accent); cursor: pointer; }

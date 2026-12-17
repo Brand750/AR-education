@@ -1,5 +1,5 @@
 <!doctype html>
-<html>
+<html lang="id">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
@@ -7,6 +7,8 @@
   <link rel="stylesheet" href="app.css">
   <script src="vendor/aframe.min.js"></script>
   <script src="vendor/aframe-ar.js"></script>
+  <script src="text.js"></script>
+  <script src="camera.js"></script>
 </head>
 <body style="margin: 0; overflow: hidden;">
   <!-- Marker values 1, 2, 4 from the 3x3 Hamming set: every pair differs in four cells. -->
@@ -41,10 +43,13 @@
   </a-scene>
 
   <script src="core.js"></script>
-  <script src="text.js"></script>
+  <script src="session.js"></script>
+  <script src="config.js"></script>
   <script src="log.js"></script>
   <script src="echo.js"></script>
   <script src="blind.js"></script>
+  <script src="parking.js"></script>
+  <script src="repair.js"></script>
   <script>
     // AR input: the car's position comes from the two tracked cards.
     const C = Core.CONFIG;
@@ -67,7 +72,7 @@
       const s = sensorEl.object3D, c = carEl.object3D;
       const state = {
         sensorSeen: s.visible, carSeen: c.visible, forward: 0, sideways: 0,
-        centreForward: 0, centreSideways: 0,   // direction only; the Blind spot step uses it
+        centreForward: 0, centreSideways: 0,   // centre to centre in shown cm; the Blind spot step uses it
       };
       if (state.sensorSeen && state.carSeen) {
         // Car position as seen from the sensor card. Height (y) is ignored: both cards lie flat.
@@ -75,8 +80,8 @@
         const shown = Core.fromTracked(-v.z, v.x);   // forward = towards the top of the marker
         state.forward = shown.forward;
         state.sideways = shown.sideways;
-        state.centreForward = -v.z;
-        state.centreSideways = v.x;
+        state.centreForward = -v.z * C.MARKER_CM * C.SCALE;
+        state.centreSideways = v.x * C.MARKER_CM * C.SCALE;
       }
       return state;
     }
@@ -150,9 +155,69 @@
       backEl.object3D.visible = !out;
     }
 
-    // Echo by default; add ?step=blind for the Blind spot step.
-    const Step = new URLSearchParams(location.search).get('step') === 'blind' ? BlindStep : EchoStep;
-    Step.start({ mode: 'ar', read, draw });
+    // Parking sensor and Repairs steps only. The Buzzer card (value 4) is optional: it is added to the scene
+    // only for these steps, so the other steps' scenes stay as they were. If it is not seen,
+    // parking.js shows a small buzzer icon on the screen instead.
+    const stepName = new URLSearchParams(location.search).get('step');
+    let buzzerEl = null, buzzerModel = null, lineEl = null, lineCm = null;
+
+    if (stepName === 'parking' || stepName === 'repair') {
+      buzzerEl = document.createElement('a-marker');
+      buzzerEl.setAttribute('id', 'buzzer');
+      buzzerEl.setAttribute('type', 'barcode');
+      buzzerEl.setAttribute('value', '4');
+      buzzerModel = document.createElement('a-entity');
+      buzzerModel.setAttribute('gltf-model', 'models/buzzer.glb');
+      buzzerEl.appendChild(buzzerModel);
+      document.querySelector('a-scene').insertBefore(buzzerEl, document.querySelector('[camera]'));
+      const k = 100 / C.MARKER_CM;   // same scale as the other models
+      buzzerModel.object3D.scale.set(k, k, k);
+      buzzerModel.object3D.visible = showModels;
+    }
+
+    function readParking() {
+      const state = read();
+      state.buzzerSeen = !!(buzzerEl && buzzerEl.object3D && buzzerEl.object3D.visible);
+      return state;
+    }
+
+    // The line on the desk in front of the sensor, `cm` from the card's edge. Every point is the
+    // same distance from the sensor, so it is a thin arc (60° wide), drawn in code.
+    function showLine(cm) {
+      if (cm == null) { if (lineEl) lineEl.object3D.visible = false; return; }
+      if (cm !== lineCm) {
+        if (lineEl) lineEl.remove();
+        const r = EDGE + cm / C.SCALE / C.MARKER_CM, w = 0.06;
+        lineEl = document.createElement('a-entity');
+        lineEl.setAttribute('position', '0 0.012 0');
+        lineEl.setAttribute('rotation', '0 90 0');   // the ring's middle points at the top of the marker
+        ring(lineEl, 30, r - w, r + w, 'shader: flat; color: #d23b3b; side: double');
+        sensorEl.appendChild(lineEl);
+        lineCm = cm;
+      }
+      lineEl.object3D.visible = true;
+    }
+
+    // The buzzer model shakes while it beeps.
+    function shakeBuzzer(beeping) {
+      if (!buzzerModel || !buzzerModel.object3D) return;
+      const o = buzzerModel.object3D, now = performance.now();
+      o.position.set(beeping ? Math.sin(now / 18) * 0.04 : 0, 0, beeping ? Math.cos(now / 21) * 0.03 : 0);
+      o.rotation.set(0, beeping ? Math.sin(now / 23) * 0.15 : 0, 0);
+    }
+
+    function drawParking(view) {
+      showLine(view.threshold);
+      shakeBuzzer(view.beeping);
+      draw(view);
+    }
+
+    // Echo by default; add ?step=blind, ?step=parking or ?step=repair for the other steps.
+    Session.badge();
+    if (stepName === 'blind') BlindStep.start({ mode: 'ar', read, draw });
+    else if (stepName === 'parking') ParkingStep.start({ mode: 'ar', read: readParking, draw: drawParking });
+    else if (stepName === 'repair') RepairStep.start({ mode: 'ar', read: readParking, draw: drawParking });
+    else EchoStep.start({ mode: 'ar', read, draw });
   </script>
 </body>
 </html>

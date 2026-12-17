@@ -16,22 +16,35 @@
 </head>
 <body>
   <h1>Saved log</h1>
-  <p>Steps finished on this phone. Nothing is uploaded.</p>
+  <p>Rows saved on this phone (prediction, Done, page closed). The phone keeps every row; uploaded rows are also in Firestore.</p>
+  <p id="counts"></p>
   <p>
+    <button id="upload">Upload now</button>
     <button id="copy">Copy as CSV</button>
     <button class="quiet" id="clear">Delete all</button>
     <span id="note"></span>
   </p>
   <div class="wrap"><table id="table"></table></div>
 
+  <script src="config.js"></script>
   <script src="log.js"></script>
   <script>
     const table = document.getElementById('table'), note = document.getElementById('note');
 
+    const counts = document.getElementById('counts');
+    function showCounts() {
+      const c = Log.counts();
+      let s = `${c.saved} saved, ${c.uploaded} uploaded`;
+      if (c.waiting) s += `, ${c.waiting} waiting`;
+      if (c.local) s += ` (${c.local} from before uploading existed stay on the phone only)`;
+      counts.textContent = s + '.' + (Log.configured ? '' : ' Upload is not set up: config.js still has placeholders.');
+    }
+
     function render() {
+      showCounts();
       const rows = Log.all();
       table.textContent = '';
-      if (!rows.length) { note.textContent = 'No steps saved yet.'; return; }
+      if (!rows.length) { note.textContent = 'No rows saved yet.'; return; }
       const head = table.insertRow();
       for (const c of Log.COLUMNS) { const th = document.createElement('th'); th.textContent = c; head.appendChild(th); }
       for (const r of rows) {
@@ -45,9 +58,22 @@
       try { await navigator.clipboard.writeText(Log.toCsv()); note.textContent = 'Copied.'; }
       catch (e) { note.textContent = 'Copy failed.'; }
     });
-    document.getElementById('clear').addEventListener('click', () => {
-      if (confirm('Delete every saved step on this phone?')) { Log.clear(); render(); }
+    document.getElementById('upload').addEventListener('click', async () => {
+      if (!Log.configured) { note.textContent = 'Not set up: paste the Firebase values into config.js.'; return; }
+      note.textContent = 'Uploading…';
+      const r = await Log.upload();
+      render();
+      note.textContent = r.offline ? 'No connection. Rows stay queued.'
+        : r.failed ? `${r.sent} uploaded, ${r.failed} refused (HTTP ${r.lastStatus}). See docs/firebase-setup.md.`
+        : `${r.sent} uploaded.`;
     });
+    document.getElementById('clear').addEventListener('click', () => {
+      const w = Log.counts().waiting;
+      const msg = 'Delete every saved row on this phone?' + (w ? ` ${w} rows are not uploaded yet and will be lost.` : '');
+      if (confirm(msg)) { Log.clear(); render(); }
+    });
+    // Rows the page load just uploaded (log.js tries on load).
+    setTimeout(showCounts, 3000);
   </script>
 </body>
 </html>
